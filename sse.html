@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server-Sent Events（SSE） · axum 中文学习站</title>
+<meta name="description" content="用普通 HTTP 长连接做服务器到客户端的单向推送：构造事件流、事件字段、保活、断线清理，以及和 WebSocket 的取舍。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html" class="active" aria-current="page"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">SSE 服务器推送</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/response/sse/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 12 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>Server-Sent Events（SSE）</h1>
+        <p class="page-en">axum::response::sse · Sse / Event / KeepAlive</p>
+        <p class="lede">用普通 HTTP 长连接做服务器到客户端的单向推送：构造事件流、事件字段、保活、断线清理，以及和 WebSocket 的取舍。</p>
+<p>SSE（Server-Sent Events，服务器发送事件）是一种基于普通 HTTP 长连接的<strong>服务器到客户端的单向推送</strong>协议。相比 WebSocket，它简单得多：服务器只要返回 <code>Content-Type: text/event-stream</code>，然后按约定格式一条条写出文本事件，浏览器用 <code>EventSource</code> 就能自动接收、自动断线重连。</p>
+<p>axum 在 <code>axum::response::sse</code> 里提供了三个核心类型：</p>
+<ul><li><strong><code>Sse&lt;S&gt;</code></strong>：一个实现了 <code>IntoResponse</code> 的响应类型，包装一个事件流 <code>S</code>。</li><li><strong><code>Event</code></strong>：一条 SSE 事件，可以设置 <code>data</code>、<code>event</code>、<code>id</code>、<code>retry</code>、<code>comment</code>。</li><li><strong><code>KeepAlive</code></strong>：保活配置，在流长时间没有事件时自动插入注释或事件。</li></ul>
+<h2 id="sec-1"><span class="h-text">依赖与启用</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p>SSE 不需要额外的 feature 开关（<code>Sse</code> 默认可用；<code>keep_alive</code> 依赖默认开启的 <code>tokio</code> feature）。不过事件流通常来自 <code>futures</code>、<code>tokio-stream</code> 等库，所以常见的依赖如下：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dependencies]
+axum = &quot;0.8&quot;
+tokio = { version = &quot;1&quot;, features = [&quot;full&quot;] }
+tokio-stream = { version = &quot;0.1&quot;, features = [&quot;time&quot;, &quot;sync&quot;] } # throttle、ReceiverStream 等
+futures-util = &quot;0.3&quot;
+serde = { version = &quot;1&quot;, features = [&quot;derive&quot;] }
+serde_json = &quot;1&quot;</code></pre></figure>
+<h2 id="sec-2"><span class="h-text">最小示例</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<p>官方文档里的例子：每秒推送一条 <code>hi!</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">src/main.rs</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    response::sse::{Event, KeepAlive, Sse},
+    routing::get,
+    Router,
+};
+use futures_util::stream::{self, Stream};
+use std::{convert::Infallible, time::Duration};
+use tokio_stream::StreamExt as _;
+
+let app = Router::new().route(&quot;/sse&quot;, get(sse_handler));
+
+async fn sse_handler() -&gt; Sse&lt;impl Stream&lt;Item = Result&lt;Event, Infallible&gt;&gt;&gt; {
+    // 构造一个无限流：每秒产生一条 data 为 &quot;hi!&quot; 的事件
+    let stream = stream::repeat_with(|| Event::default().data(&quot;hi!&quot;))
+        .map(Ok)
+        .throttle(Duration::from_secs(1));
+
+    // 同时开启默认保活：每 15 秒没有事件时发送一条注释
+    Sse::new(stream).keep_alive(KeepAlive::default())
+}</code></pre></figure>
+<p><code>Sse&lt;S&gt;</code> 对 <code>S</code> 的要求是：</p>
+<ul><li><code>S</code> 实现了 <code>Stream&lt;Item = Result&lt;Event, E&gt;&gt;</code>（也就是 <code>TryStream&lt;Ok = Event&gt;</code>），且 <code>Send + &#x27;static</code>；</li><li>错误类型 <code>E</code> 可以转换成 <code>BoxError</code>（例如 <code>Infallible</code>、<code>std::io::Error</code>、<code>anyhow::Error</code> 都满足）。</li></ul>
+<p>响应头会自动设置 <code>content-type: text/event-stream</code> 和 <code>cache-control: no-cache</code>。事件流结束（返回 <code>None</code>）时，响应体随之结束，连接关闭。</p>
+<h2 id="sec-3"><span class="h-text"><code>Event</code>：构造事件负载</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p><code>Event</code> 采用链式构建，<code>Event::default()</code> 创建空事件。每个 setter 对应 SSE 协议里的一个字段：</p>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>写入线上格式</th><th>说明</th></tr></thead><tbody><tr><td><code>.data(s)</code></td><td><code>data: s</code></td><td>设置事件数据；<code>s</code> 会按换行自动拆成多行 <code>data:</code></td></tr><tr><td><code>.json_data(&amp;value)?</code></td><td><code>data: {&quot;...&quot;}</code></td><td>把值序列化为 JSON 后作为 <code>data</code>，返回 <code>Result&lt;Event, Error&gt;</code></td></tr><tr><td><code>.event(&quot;update&quot;)</code></td><td><code>event: update</code></td><td>设置事件名，对应浏览器 <code>addEventListener(&quot;update&quot;, ...)</code></td></tr><tr><td><code>.id(&quot;42&quot;)</code></td><td><code>id: 42</code></td><td>设置事件 ID，对应 <code>MessageEvent.lastEventId</code></td></tr><tr><td><code>.retry(dur)</code></td><td><code>retry: 5000</code></td><td>告诉客户端断线后至少等待多少毫秒再重连（单位换算成毫秒）</td></tr><tr><td><code>.comment(&quot;ping&quot;)</code></td><td><code>: ping</code></td><td>注释行，客户端会忽略；可多次调用</td></tr><tr><td><code>Event::raw(bytes)</code></td><td>原样输出</td><td>绕过所有格式化，直接写出给定字节（需自己包含结束空行）</td></tr></tbody></table></div>
+<h3 id="sec-4"><span class="h-text">数据类方法</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h3>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::sse::Event;
+use serde::Serialize;
+use std::time::Duration;
+
+#[derive(Serialize)]
+struct Reading {
+    sensor: &amp;&#x27;static str,
+    value: f32,
+}
+
+// 一条完整事件：事件名 + ID + 数据
+let event = Event::default()
+    .event(&quot;reading&quot;)
+    .id(&quot;1001&quot;)
+    .data(&quot;温度 23.5℃&quot;);
+
+// JSON 数据：json_data 可能失败（比如自定义 Serialize 报错），所以返回 Result
+let event = Event::default()
+    .event(&quot;reading&quot;)
+    .json_data(Reading { sensor: &quot;living-room&quot;, value: 23.5 })
+    .unwrap();
+
+// 提示客户端断线后 5 秒再重连
+let event = Event::default().retry(Duration::from_secs(5)).data(&quot;retry hint&quot;);
+
+// 注释行，常用于保活；可以多次调用追加多条
+let event = Event::default().comment(&quot;keep-alive&quot;).data(&quot;still here&quot;);
+
+// 反例（会 panic）：data 只能写一次
+// let bad = Event::default().data(&quot;a&quot;).data(&quot;b&quot;);</code></pre></figure>
+<p>需要记住几条<strong>会 panic</strong> 的规则（来自官方文档）：</p>
+<ul><li><code>data</code> / <code>json_data</code>：同一条事件里只能设置一次，重复设置会 panic。</li><li><code>event</code>、<code>id</code>、<code>retry</code>：各自只能调用一次，且 <code>event</code> 和 <code>id</code> 的值里不能包含换行符或回车；<code>id</code> 也不能包含空字符 <code>\0</code>。</li><li><code>comment</code>：可以调用多次，但注释内容里不能有换行或回车。</li><li><code>data</code> 的内容里如果有换行（<code>\n</code>、<code>\r\n</code> 或单独的 <code>\r</code>），会自动拆成多行 <code>data: </code>，这是 SSE 规范的行为。</li><li><code>data</code> 为空的事件会被浏览器忽略，发之前确认数据非空。</li></ul>
+<h3 id="sec-5"><span class="h-text">原始字节：<code>Event::raw</code></span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h3>
+<p>如果客户端不按标准 SSE 格式解析，或者你手里已经有序列化好的完整事件文本，可以用 <code>Event::raw</code> 直接控制写出的字节——<strong>不会</strong>自动加 <code>data: </code> 前缀，也不会补结尾空行：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::sse::Event;
+
+// 需要自己保证格式完整，包括结尾的空行
+let event = Event::raw(&quot;data: hi\n\n&quot;);</code></pre></figure>
+<p><code>Sse</code> 仍然会负责设置响应头，并且 <code>KeepAlive</code> 依然生效（发送任何事件都会重置保活计时器）。</p>
+<div class="callout callout-note"><div class="callout-title">也可以把它当写入器用</div><div class="callout-body"><p><code>Event::into_data_writer()</code> 返回的 <code>EventDataWriter</code> 实现了 <code>std::fmt::Write</code>，可以配合 <code>write!</code> / <code>writeln!</code> 一点点写 <code>data</code> 字段，最后 <code>into_event()</code> 还原成 <code>Event</code>。适合在 <code>Display</code> 实现里复用格式化逻辑。</p></div></div>
+<h2 id="sec-6"><span class="h-text"><code>KeepAlive</code>：保活</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p>长连接如果长时间没有数据，中间的代理、负载均衡器或浏览器可能认为连接已经死掉而断开。<code>KeepAlive</code> 会在流<strong>静默超过设定间隔</strong>时自动插入一条事件（默认是一条空注释 <code>:</code>），并且每当正常事件发出时都会重置计时。</p>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>KeepAlive::new()</code> / <code>KeepAlive::default()</code></td><td>—</td><td>间隔 15 秒，内容为空注释</td></tr><tr><td><code>.interval(Duration)</code></td><td>15 秒</td><td>自定义保活间隔</td></tr><tr><td><code>.text(&quot;...&quot;)</code></td><td>—</td><td>把保活内容改为一条注释文本（内部是 <code>Event::comment</code>）</td></tr><tr><td><code>.event(Event)</code></td><td>—</td><td>用自定义事件作为保活内容</td></tr></tbody></table></div>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::sse::{Event, KeepAlive, Sse};
+use futures_util::stream::{self, Stream};
+use std::{convert::Infallible, time::Duration};
+
+async fn handler() -&gt; Sse&lt;impl Stream&lt;Item = Result&lt;Event, Infallible&gt;&gt;&gt; {
+    let stream = stream::once(async { Ok(Event::default().data(&quot;hello&quot;)) });
+
+    Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(10))
+            .text(&quot;keep-alive&quot;),
+    )
+}</code></pre></figure>
+<p>注意：保活事件只有在 <code>KeepAlive</code> 间隔内<strong>没有任何事件</strong>发出时才会插入；它不会和你的正常事件抢着发。</p>
+<h2 id="sec-7"><span class="h-text">事件流从哪里来</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<p><code>Sse</code> 只要求一个 <code>Stream&lt;Item = Result&lt;Event, E&gt;&gt;</code>。常见来源有四类：</p>
+<h3 id="sec-8"><span class="h-text">1. 现成的迭代器 / 重复流</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h3>
+<p><code>futures_util::stream::iter</code>、<code>repeat_with</code>、<code>repeat</code>、<code>once</code> 等，适合定时推送、mock 数据。上面的最小示例就是这种。</p>
+<h3 id="sec-9"><span class="h-text">2. 用 <code>tokio::sync::mpsc</code> 通道驱动</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h3>
+<p>这是实际项目里最常用的模式：业务逻辑（定时任务、消息队列消费者、其他请求）往通道里发 <code>Event</code>，处理器把接收端包装成流。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::sse::{Event, KeepAlive, Sse};
+use futures_util::StreamExt;
+use std::{convert::Infallible, time::Duration};
+use tokio_stream::wrappers::ReceiverStream;
+
+async fn sse_handler() -&gt; Sse&lt;impl futures_util::Stream&lt;Item = Result&lt;Event, Infallible&gt;&gt;&gt; {
+    let (tx, rx) = tokio::sync::mpsc::channel::&lt;Event&gt;(16);
+
+    // 后台任务：每秒产生一条事件
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            ticker.tick().await;
+            // 客户端断开后接收端被 drop，send 返回 Err，任务自动退出
+            if tx
+                .send(Event::default().event(&quot;tick&quot;).data(&quot;tick&quot;))
+                .await
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+
+    let stream = ReceiverStream::new(rx).map(Ok::&lt;_, Infallible&gt;);
+    Sse::new(stream).keep_alive(KeepAlive::default())
+}</code></pre></figure>
+<h3 id="sec-10"><span class="h-text">3. 从广播通道订阅</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h3>
+<p>多个客户端同时监听同一个数据源时，用 <code>tokio::sync::broadcast</code> + <code>tokio_stream::wrappers::BroadcastStream</code>。<code>BroadcastStream</code> 的 <code>Item</code> 是 <code>Result&lt;T, BroadcastStreamRecvError&gt;</code>（落后太多会收到 <code>Lagged</code> 错误），可以转成 SSE 事件或直接忽略该条：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::sse::{Event, Sse};
+use futures_util::StreamExt;
+use tokio_stream::wrappers::BroadcastStream;
+
+async fn sse_handler(
+    rx: tokio::sync::broadcast::Receiver&lt;String&gt;,
+) -&gt; Sse&lt;impl futures_util::Stream&lt;Item = Result&lt;Event, std::convert::Infallible&gt;&gt;&gt; {
+    let stream = BroadcastStream::new(rx).filter_map(|msg| async move {
+        match msg {
+            Ok(text) =&gt; Some(Ok(Event::default().data(text))),
+            // 客户端消费太慢，跳过落后的消息
+            Err(_) =&gt; None,
+        }
+    });
+
+    Sse::new(stream)
+}</code></pre></figure>
+<h3 id="sec-11"><span class="h-text">4. <code>async-stream</code> 或自定义 <code>Stream</code></span><a class="anchor" href="#sec-11" aria-label="本节链接">#</a></h3>
+<p>需要复杂的状态机时，可以用 <code>async-stream</code>  crate 的 <code>stream!</code> 宏，或者自己实现 <code>Stream</code>。只要保证产出 <code>Result&lt;Event, E&gt;</code> 即可。</p>
+<h2 id="sec-12"><span class="h-text">客户端怎么收</span><a class="anchor" href="#sec-12" aria-label="本节链接">#</a></h2>
+<p>浏览器原生支持 SSE：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">HTML</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-html">&lt;script&gt;
+  // 浏览器会自动重连；服务器返回的 retry 字段可作为重连间隔提示
+  const source = new EventSource(&quot;/sse&quot;);
+
+  // 未指定 event 名的事件会触发 message
+  source.onmessage = (event) =&gt; {
+    console.log(&quot;message:&quot;, event.data);
+  };
+
+  // 对应 Event::default().event(&quot;reading&quot;)
+  source.addEventListener(&quot;reading&quot;, (event) =&gt; {
+    console.log(&quot;reading:&quot;, event.data, &quot;id:&quot;, event.lastEventId);
+  });
+
+  source.onerror = () =&gt; {
+    console.warn(&quot;连接出错，浏览器会按 retry 间隔自动重连&quot;);
+  };
+
+  // 客户端主动关闭
+  // source.close();
+&lt;/script&gt;</code></pre></figure>
+<p>命令行调试可以用 <code>curl -N http://127.0.0.1:3000/sse</code>（<code>-N</code> 关闭缓冲，实时看到事件）。</p>
+<h2 id="sec-13"><span class="h-text">断开连接与资源清理</span><a class="anchor" href="#sec-13" aria-label="本节链接">#</a></h2>
+<p>SSE 是长连接，<strong>客户端随时可能断开</strong>。axum 的处理方式很自然：客户端断开后，hyper 会丢弃响应体，<code>Sse</code> 内部的流随后被 drop。</p>
+<p>这意味着：</p>
+<ul><li>如果你用 <code>mpsc</code> 通道驱动，接收端被 drop 后 <code>tx.send(...)</code> / <code>tx.closed()</code> 会返回错误或就绪，后台任务据此退出即可（上面的例子就是这样）。</li><li>如果你在 <code>stream!</code> 宏或 <code>unfold</code> 里持有资源（比如数据库游标、订阅句柄），<code>Drop</code> 实现会在流被丢弃时执行，可以把清理逻辑放在那里。</li><li>不要用无界循环 + 无限缓冲的通道，否则慢客户端连接一直不读，内存会越积越多。</li></ul>
+<div class="callout callout-warn"><div class="callout-title">中间层缓冲会毁掉实时性</div><div class="callout-body"><p>Nginx 默认会缓冲上游响应，导致事件攒成一批才发给浏览器。使用 SSE 时通常要在 Nginx 配置里关闭缓冲（<code>proxy_buffering off;</code>），或者在响应里加 <code>X-Accel-Buffering: no</code> 头。另外 HTTP/1.1 下浏览器对同域名最多约 6 个并发连接，每个页面开太多 SSE 连接会卡住其他请求。</p></div></div>
+<h2 id="sec-14"><span class="h-text">SSE 还是 WebSocket？</span><a class="anchor" href="#sec-14" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>对比项</th><th>SSE</th><th>WebSocket</th></tr></thead><tbody><tr><td>通信方向</td><td>服务器 → 客户端<strong>单向</strong></td><td><strong>双向</strong>全双工</td></tr><tr><td>协议</td><td>纯 HTTP 文本流</td><td>通过 HTTP 握手后升级为独立协议（WebSocket 帧）</td></tr><tr><td>数据格式</td><td>UTF-8 文本（<code>data:</code> 等字段）</td><td>文本或二进制帧</td></tr><tr><td>自动重连</td><td><strong>浏览器内置</strong>，支持 <code>retry</code> 和 <code>Last-Event-ID</code></td><td>需要自己实现</td></tr><tr><td>代理 / 防火墙</td><td>就是普通 HTTP，穿透性好</td><td>需要代理转发 <code>Upgrade</code> 头</td></tr><tr><td>典型场景</td><td>通知、行情、进度、日志、AI 流式输出</td><td>聊天、协作编辑、游戏、需要二进制或低延迟双向交互</td></tr></tbody></table></div>
+<p>一句话：<strong>只需要服务器单向推送，优先 SSE</strong>；需要双向交互或二进制帧，再上 WebSocket。</p>
+<h2 id="sec-15"><span class="h-text">测试 SSE</span><a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h2>
+<p>SSE 的响应体是一个不会结束（或很久才结束）的流，所以测试时通常只取前几条事件：</p>
+<ul><li>用 <code>reqwest</code> 发请求，拿到 <code>bytes_stream()</code>，再配合 <code>eventsource-stream</code> 等库解析事件（官方 <code>examples/sse</code> 的测试就是这么做的）。</li><li>用 <code>tower::ServiceExt::oneshot</code> 直接调用 <code>Router</code> 也可以，但需要自己驱动响应体并限制读取的字节数，避免测试挂起。更简单的做法是对「生成事件的流」本身做单元测试，而不是测整个 HTTP 层。</li></ul>
+<p>想参考完整可运行代码，可以看官方仓库的 <code>examples/sse</code>；本章示例都取自该示例与 <code>axum::response::sse</code> 的文档注释。</p>
+<h2 id="sec-16"><span class="h-text">本章检查清单</span><a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h2>
+<ul><li>[ ] 处理器返回 <code>Sse::new(stream)</code>，<code>stream</code> 的元素类型是 <code>Result&lt;Event, E&gt;</code>。</li><li>[ ] 用 <code>Event::default().data(...)</code> / <code>.json_data(...)</code> 构造数据，注意每个字段只能设置一次。</li><li>[ ] 长时间无事件时配置 <code>KeepAlive</code>，间隔应小于代理的空闲超时。</li><li>[ ] 用 <code>mpsc</code> / <code>broadcast</code> 驱动流时，正确处理接收端关闭后的退出。</li><li>[ ] 部署时确认反向代理没有缓冲 SSE 响应。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="websocket.html"><span class="pager-dir">← 上一章</span><span class="pager-title">11 · WebSocket</span></a><a class="pager-card next" href="multipart.html"><span class="pager-dir">下一章 →</span><span class="pager-title">13 · Multipart 文件上传</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

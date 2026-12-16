@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>术语与译本说明 · axum 中文学习站</title>
+<meta name="description" content="统一术语对照、功能开关列表、原文出处与版权说明。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html" class="active" aria-current="page"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">术语与译本说明</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 15 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>术语与译本说明</h1>
+        <p class="page-en">Glossary &amp; Colophon</p>
+        <p class="lede">统一术语对照、功能开关列表、原文出处与版权说明。</p>
+<p>这一页收尾：统一术语对照、翻译约定、原文出处与版权说明。学习过程中遇到不确定的词，可以随时回到这里查。</p>
+<h2 id="sec-1"><span class="h-text">术语对照表</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>英文</th><th>中文译名</th><th>说明</th></tr></thead><tbody><tr><td>Router</td><td>路由器</td><td><code>axum::Router</code>，把路径映射到处理器/服务</td></tr><tr><td>routing</td><td>路由</td><td>也指 <code>axum::routing</code> 模块</td></tr><tr><td>route</td><td>路由（条目）</td><td><code>router.route(path, method_router)</code> 注册的一条规则</td></tr><tr><td>MethodRouter</td><td>方法路由器</td><td><code>get(...)</code>、<code>post(...)</code> 等返回的类型，负责按 HTTP 方法分发</td></tr><tr><td>handler</td><td>处理器</td><td>实现 <code>Handler</code> 的 <code>async fn</code></td></tr><tr><td>extractor</td><td>提取器</td><td>实现 <code>FromRequest</code> 或 <code>FromRequestParts</code> 的类型</td></tr><tr><td>extraction</td><td>提取</td><td>提取器从请求中取数据的过程</td></tr><tr><td>rejection</td><td>拒绝（类型）</td><td>提取失败时返回的错误类型，实现了 <code>IntoResponse</code></td></tr><tr><td>response</td><td>响应</td><td>实现了 <code>IntoResponse</code> 的类型，或 <code>http::Response</code></td></tr><tr><td>middleware</td><td>中间件</td><td>基于 <code>tower::Service</code> / <code>tower::Layer</code> 的通用逻辑</td></tr><tr><td>layer</td><td>层</td><td><code>tower::Layer</code>；也指用 <code>.layer()</code> 添加中间件</td></tr><tr><td>service</td><td>服务</td><td><code>tower::Service</code>，接收请求、产生响应</td></tr><tr><td>state</td><td>状态</td><td>跨请求共享的数据，常用 <code>State</code> 提取器访问</td></tr><tr><td>substate</td><td>子状态</td><td>用 <code>FromRef</code> 从应用状态中提取出的部分状态</td></tr><tr><td>extension</td><td>扩展</td><td>request/response 的 extensions 机制，常配合 <code>Extension</code> 使用</td></tr><tr><td>fallback</td><td>回退</td><td>没有路由匹配时调用的处理器</td></tr><tr><td>nest</td><td>嵌套</td><td>用 <code>Router::nest</code> 把路由器挂到某个路径前缀下</td></tr><tr><td>merge</td><td>合并</td><td>用 <code>Router::merge</code> 合并两个路由器的路径与 fallback</td></tr><tr><td>capture</td><td>捕获</td><td>路径参数，如 <code>/{id}</code> 中的 <code>id</code></td></tr><tr><td>wildcard</td><td>通配符</td><td><code>/{*rest}</code>，匹配剩余所有路径段</td></tr><tr><td>backpressure</td><td>背压</td><td>服务尚未就绪时向上游施加流控的机制</td></tr><tr><td>graceful shutdown</td><td>优雅关闭</td><td>停止接收新连接并等待在途请求完成</td></tr><tr><td>infallible</td><td>不会失败的</td><td>Rust 的 <code>Infallible</code> 类型，表示不可能发生的错误</td></tr><tr><td>blanked implementation</td><td>blanket 实现（通用实现）</td><td>对满足某些约束的所有类型统一实现 trait</td></tr><tr><td>WebSocket</td><td>WebSocket</td><td>基于 HTTP 握手升级的全双工通信协议；axum 支持见<a href="websocket.html">第 11 章</a></td></tr><tr><td>upgrade</td><td>升级</td><td>从 HTTP 连接切换到 WebSocket 协议的过程，<code>WebSocketUpgrade::on_upgrade</code> 负责完成</td></tr><tr><td>subprotocol</td><td>子协议</td><td>WebSocket 握手时通过 <code>Sec-WebSocket-Protocol</code> 协商的上层协议，如 <code>graphql-ws</code></td></tr><tr><td>SSE / Server-Sent Events</td><td>服务器发送事件</td><td>基于 HTTP 长连接的服务器单向文本推送协议；见<a href="sse.html">第 12 章</a></td></tr><tr><td>keep-alive</td><td>保活</td><td>长连接空闲时定期发送的探测或注释消息，防止被中间层断开</td></tr><tr><td>multipart / multipart/form-data</td><td>多部分表单</td><td>带 boundary 分隔的请求体格式，常用于文件上传；见<a href="multipart.html">第 13 章</a></td></tr><tr><td>boundary</td><td>边界</td><td>multipart 请求体中分隔各个字段的随机字符串</td></tr><tr><td>field</td><td>字段</td><td>multipart 请求体中的一段（一个表单项或一个文件）</td></tr><tr><td>cookie jar</td><td>Cookie 容器</td><td>axum-extra 中管理 Cookie 读写的提取器（<code>CookieJar</code> 等）</td></tr><tr><td>NDJSON / JSON Lines</td><td>换行分隔 JSON</td><td>每行一个 JSON 文档的流式格式，对应 <code>JsonLines</code></td></tr></tbody></table></div>
+<h2 id="sec-2"><span class="h-text">译本约定</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<ul><li><strong>代码保持原样</strong>：除注释外，所有 Rust 代码保留英文原文，方便你对照官方文档和搜索结果。代码中的注释已翻译成中文。</li><li><strong>术语统一</strong>：handler 一律译作「处理器」，extractor 一律译作「提取器」，rejection 译作「拒绝」；首次出现时通常附英文原文。</li><li><strong>章节编号</strong>：本站把内容重新组织为 15 章，与官方文档不是一一对应的编号关系；每页右上角都有「原文」链接，可跳转到对应的 docs.rs 页面。</li><li><strong>省略与合并</strong>：官方 rustdoc 里的 API 列表（Structs / Traits / Functions 索引）没有逐条搬过来；同一主题分散在多个页面的说明（例如 <code>middleware.md</code>、<code>from_fn</code> 文档、<code>State</code> 结构体文档）被合并到对应章节。</li><li><strong>编译失败示例</strong>：标有「编译失败示例」的代码故意无法通过编译，用来演示错误写法；其他 Rust 代码原则上都可以作为独立片段参考（部分代码省略了 <code>use</code> 或上下文，需要你自行补全）。</li></ul>
+<div class="callout callout-note"><div class="callout-title">本站不是官方文档</div><div class="callout-body"><p>本站是个人学习用途的<strong>非官方中文翻译</strong>，与 axum 项目、Tokio 团队以及 docs.rs 均无隶属关系。译文可能存在理解偏差或过期内容。</p></div></div>
+<h2 id="sec-3"><span class="h-text">版本与原文出处</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<ul><li><strong>对应 axum 版本</strong>：0.8.9（crates.io 最新稳定版，查询日期 2026-12-17）</li><li><strong>对应 axum-extra 版本</strong>：0.12.6（crates.io 最新稳定版，查询日期 2026-12-17）</li><li><strong>快照日期</strong>：2026-12-17</li><li><strong>原文来源</strong>：docs.rs 上 axum 与 axum-extra 最新版文档、<code>tokio-rs/axum</code> 仓库的文档源文件（<code>axum/src/docs/</code>、<code>axum/src/extract/ws.rs</code>、<code>axum/src/response/sse.rs</code>、<code>axum/src/extract/multipart.rs</code>、<code>axum-extra/src/</code>）以及 <code>examples/</code> 下的示例代码</li><li><strong>官方文档入口</strong>：<a href="https://docs.rs/axum/latest/axum/" target="_blank" rel="noopener">https://docs.rs/axum/latest/axum/</a></li><li><strong>官方仓库</strong>：<a href="https://github.com/tokio-rs/axum" target="_blank" rel="noopener">https://github.com/tokio-rs/axum</a></li><li><strong>官方示例</strong>：<a href="https://github.com/tokio-rs/axum/tree/main/examples" target="_blank" rel="noopener">https://github.com/tokio-rs/axum/tree/main/examples</a></li></ul>
+<p>各章对应的原文页面：</p>
+<div class="table-wrap"><table><thead><tr><th>章节</th><th>原文页面</th></tr></thead><tbody><tr><td>01 首页与总览</td><td><a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">axum crate 文档首页</a></td></tr><tr><td>02 路由</td><td><a href="https://docs.rs/axum/latest/axum/routing/index.html" target="_blank" rel="noopener">axum::routing</a>、<a href="https://docs.rs/axum/latest/axum/struct.Router.html" target="_blank" rel="noopener">Router</a></td></tr><tr><td>03 处理器</td><td><a href="https://docs.rs/axum/latest/axum/handler/index.html" target="_blank" rel="noopener">axum::handler</a></td></tr><tr><td>04 提取器</td><td><a href="https://docs.rs/axum/latest/axum/extract/index.html" target="_blank" rel="noopener">axum::extract</a></td></tr><tr><td>05 响应</td><td><a href="https://docs.rs/axum/latest/axum/response/index.html" target="_blank" rel="noopener">axum::response</a></td></tr><tr><td>06 错误处理</td><td><a href="https://docs.rs/axum/latest/axum/error_handling/index.html" target="_blank" rel="noopener">axum::error_handling</a></td></tr><tr><td>07 中间件</td><td><a href="https://docs.rs/axum/latest/axum/middleware/index.html" target="_blank" rel="noopener">axum::middleware</a></td></tr><tr><td>08 共享状态</td><td><a href="https://docs.rs/axum/latest/axum/extract/struct.State.html" target="_blank" rel="noopener">State</a>、<a href="https://docs.rs/axum/latest/axum/extract/trait.FromRef.html" target="_blank" rel="noopener">FromRef</a></td></tr><tr><td>09 启动服务</td><td><a href="https://docs.rs/axum/latest/axum/serve/index.html" target="_blank" rel="noopener">axum::serve</a>、<a href="https://docs.rs/axum/latest/axum/fn.serve.html" target="_blank" rel="noopener">fn serve</a></td></tr><tr><td>10 测试</td><td><a href="https://github.com/tokio-rs/axum/blob/main/examples/testing/src/main.rs" target="_blank" rel="noopener">examples/testing</a></td></tr><tr><td>11 WebSocket</td><td><a href="https://docs.rs/axum/latest/axum/extract/ws/index.html" target="_blank" rel="noopener">axum::extract::ws</a>、<a href="https://github.com/tokio-rs/axum/blob/main/examples/websockets/src/main.rs" target="_blank" rel="noopener">examples/websockets</a>、<a href="https://github.com/tokio-rs/axum/blob/main/examples/chat/src/main.rs" target="_blank" rel="noopener">examples/chat</a></td></tr><tr><td>12 SSE</td><td><a href="https://docs.rs/axum/latest/axum/response/sse/index.html" target="_blank" rel="noopener">axum::response::sse</a>、<a href="https://github.com/tokio-rs/axum/blob/main/examples/sse/src/main.rs" target="_blank" rel="noopener">examples/sse</a></td></tr><tr><td>13 Multipart</td><td><a href="https://docs.rs/axum/latest/axum/extract/struct.Multipart.html" target="_blank" rel="noopener">axum::extract::Multipart</a>、<a href="https://docs.rs/axum/latest/axum/extract/multipart/index.html" target="_blank" rel="noopener">axum::extract::multipart</a></td></tr><tr><td>14 axum-extra</td><td><a href="https://docs.rs/axum-extra/latest/axum_extra/" target="_blank" rel="noopener">axum_extra crate 文档</a></td></tr></tbody></table></div>
+<h2 id="sec-4"><span class="h-text">官方文档模块地图</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p>官方 crate 文档首页列出的模块，和本站章节的对应关系：</p>
+<div class="table-wrap"><table><thead><tr><th>官方模块</th><th>内容</th><th>本站章节</th></tr></thead><tbody><tr><td><code>axum::body</code></td><td>HTTP 请求体 / 响应体工具</td><td>未单独成章（涉及 <code>Bytes</code>、<code>Body</code> 时在各章说明）</td></tr><tr><td><code>axum::error_handling</code></td><td>错误处理模型与工具</td><td><a href="error-handling.html">第 06 章</a></td></tr><tr><td><code>axum::extract</code></td><td>提取数据的类型和 trait</td><td><a href="extract.html">第 04 章</a>、<a href="state.html">第 08 章</a>、<a href="websocket.html">第 11 章</a>、<a href="multipart.html">第 13 章</a></td></tr><tr><td><code>axum::extract::ws</code></td><td>WebSocket 升级与消息收发（需 <code>ws</code> feature）</td><td><a href="websocket.html">第 11 章</a></td></tr><tr><td><code>axum::extract::multipart</code></td><td><code>Multipart</code> 解析（需 <code>multipart</code> feature）</td><td><a href="multipart.html">第 13 章</a></td></tr><tr><td><code>axum::handler</code></td><td>处理器相关 trait 与类型</td><td><a href="handler.html">第 03 章</a></td></tr><tr><td><code>axum::middleware</code></td><td>编写中间件的工具</td><td><a href="middleware.html">第 07 章</a></td></tr><tr><td><code>axum::response</code></td><td>生成响应的类型和 trait</td><td><a href="response.html">第 05 章</a></td></tr><tr><td><code>axum::response::sse</code></td><td>Server-Sent Events 响应</td><td><a href="sse.html">第 12 章</a></td></tr><tr><td><code>axum_extra</code></td><td>官方配套扩展 crate（独立发布）</td><td><a href="axum-extra.html">第 14 章</a></td></tr><tr><td><code>axum::routing</code></td><td>路由</td><td><a href="routing.html">第 02 章</a></td></tr><tr><td><code>axum::serve</code></td><td>运行服务（需 <code>tokio</code> feature）</td><td><a href="serve.html">第 09 章</a></td></tr><tr><td><code>axum::test_helpers</code></td><td>内部测试辅助（私有模块，不面向用户）</td><td>测试请参考<a href="testing.html">第 10 章</a></td></tr></tbody></table></div>
+<p>其他顶层条目：<code>Error</code>（axum 使用时的错误类型）、<code>Extension</code>、<code>Form</code>（<code>form</code> feature）、<code>Json</code>（<code>json</code> feature）、<code>Router</code>；trait：<code>RequestExt</code>、<code>RequestPartsExt</code>、<code>ServiceExt</code>；函数：<code>serve</code>；类型别名：<code>BoxError</code>；属性宏：<code>debug_handler</code>、<code>debug_middleware</code>（需 <code>macros</code> feature）。</p>
+<h2 id="sec-5"><span class="h-text">feature flags 速查</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>feature</th><th>默认</th><th>作用</th></tr></thead><tbody><tr><td><code>http1</code></td><td>✔</td><td>hyper 的 HTTP/1 支持</td></tr><tr><td><code>http2</code></td><td></td><td>hyper 的 HTTP/2 支持</td></tr><tr><td><code>json</code></td><td>✔</td><td><code>Json</code> 提取器/响应</td></tr><tr><td><code>form</code></td><td>✔</td><td><code>Form</code> 提取器/响应</td></tr><tr><td><code>query</code></td><td>✔</td><td><code>Query</code> 提取器</td></tr><tr><td><code>matched-path</code></td><td>✔</td><td><code>MatchedPath</code> 提取器</td></tr><tr><td><code>original-uri</code></td><td>✔</td><td><code>OriginalUri</code> 提取器</td></tr><tr><td><code>tokio</code></td><td>✔</td><td><code>axum::serve</code>、<code>SSE</code>、<code>connect_info</code> 等</td></tr><tr><td><code>tower-log</code></td><td>✔</td><td>tower 的 <code>log</code> feature</td></tr><tr><td><code>macros</code></td><td></td><td><code>debug_handler</code>、<code>debug_middleware</code> 等宏</td></tr><tr><td><code>multipart</code></td><td></td><td><code>Multipart</code> 提取器</td></tr><tr><td><code>tracing</code></td><td></td><td>内置提取器拒绝日志</td></tr><tr><td><code>ws</code></td><td></td><td>WebSocket 支持（<code>extract::ws</code>）</td></tr></tbody></table></div>
+<h2 id="sec-6"><span class="h-text">版权与许可</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<ul><li><strong>axum</strong>：Copyright © axum 作者，采用 <a href="https://github.com/tokio-rs/axum/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可证</a>。</li><li><strong>本中文文档</strong>：是对 axum 官方文档（同样以 MIT 许可发布）的中文翻译与重新编排，属于衍生作品，保留原作者版权；仅供学习交流使用。</li><li><strong>axum-extra</strong>：与 axum 同仓，Copyright © axum 作者，同样采用 MIT 许可。</li><li>页面样式、导航与搜索脚本为本站点自制，不复制 docs.rs 的页面设计。</li></ul>
+<div class="callout callout-tip"><div class="callout-title">如何使用本站</div><div class="callout-body"><ul><li>双击 <code>index.html</code> 即可离线浏览，无需联网、无需启动服务器。</li><li>左侧搜索框可以搜索全站正文；按 <code>/</code> 可快速聚焦搜索框。</li><li>右上角的主题按钮可切换浅色 / 深色；按 <code>Ctrl/Cmd + P</code> 可直接打印成 PDF。</li><li>每页右侧有本页目录，阅读长章节时方便跳转。</li></ul></div></div>
+<h2 id="sec-7"><span class="h-text">接下来可以去哪</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<ul><li>跟着官方示例动手写一遍：从 <code>examples/hello-world</code> 开始；</li><li>遇到编译错误先看<a href="handler.html">处理器：调试处理器的类型错误</a>；</li><li>对 <code>tower</code> 感兴趣可以读 tower 官方指南，理解 <code>Service</code>、<code>Layer</code> 和 <code>ServiceBuilder</code>，axum 的中间件就全通了；</li><li>axum 之外常用搭配：<code>tower-http</code>（中间件）、<code>axum-extra</code>（额外提取器/响应类型，见<a href="axum-extra.html">第 14 章</a>）、<code>tracing</code>（日志与链路追踪）、<code>sqlx</code> / <code>sea-orm</code>（数据库）。</li><li>需要长连接和流式输出时，按场景选择 <a href="websocket.html">WebSocket</a>、<a href="sse.html">SSE</a> 或 <a href="multipart.html">Multipart</a> 三章；所有官方示例都在 <a href="https://github.com/tokio-rs/axum/tree/main/examples" target="_blank" rel="noopener">tokio-rs/axum/examples</a> 里。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="axum-extra.html"><span class="pager-dir">← 上一章</span><span class="pager-title">14 · axum-extra 扩展库</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

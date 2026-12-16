@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multipart 文件上传 · axum 中文学习站</title>
+<meta name="description" content="解析表单文件与混合字段：Field 读取、流式落盘、默认 2MB 限制的调整、错误状态码，以及和 axum-extra 版本的差异。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html" class="active" aria-current="page"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">Multipart 文件上传</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/extract/struct.Multipart.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 13 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>Multipart 文件上传</h1>
+        <p class="page-en">axum::extract::Multipart · multipart/form-data</p>
+        <p class="lede">解析表单文件与混合字段：Field 读取、流式落盘、默认 2MB 限制的调整、错误状态码，以及和 axum-extra 版本的差异。</p>
+<p>带文件上传的 HTML 表单会以 <code>multipart/form-data</code> 格式提交请求体：每个字段用一段边界（boundary）分隔，各自带自己的头部（字段名、文件名、内容类型）。axum 内置了 <code>axum::extract::Multipart</code> 提取器来解析这种请求，底层基于 <code>multer</code> 0.5。</p>
+<p>这一章讲清楚：怎么启用、怎么逐个字段读取、怎么流式保存大文件、默认 2MB 限制怎么改，以及出错时状态码是怎么来的。</p>
+<h2 id="sec-1"><span class="h-text">启用 <code>multipart</code> feature</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p><code>Multipart</code> 默认关闭，需要显式启用：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dependencies]
+axum = { version = &quot;0.8&quot;, features = [&quot;multipart&quot;] }
+tokio = { version = &quot;1&quot;, features = [&quot;full&quot;] }  # 涉及异步读取和文件写入</code></pre></figure>
+<p>另外前端表单必须设置正确的 <code>enctype</code>，否则浏览器会按普通 URL 编码提交，<code>Multipart</code> 提取器会返回 400：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">HTML</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-html">&lt;form action=&quot;/upload&quot; method=&quot;post&quot; enctype=&quot;multipart/form-data&quot;&gt;
+  &lt;input type=&quot;text&quot; name=&quot;note&quot; placeholder=&quot;备注&quot; /&gt;
+  &lt;input type=&quot;file&quot; name=&quot;avatar&quot; /&gt;
+  &lt;button type=&quot;submit&quot;&gt;上传&lt;/button&gt;
+&lt;/form&gt;</code></pre></figure>
+<h2 id="sec-2"><span class="h-text">最小示例</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">src/main.rs</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::Multipart,
+    routing::post,
+    Router,
+};
+
+async fn upload(mut multipart: Multipart) {
+    // 逐个取出字段；每拿到一个字段就完整消费它，再取下一个
+    while let Some(mut field) = multipart.next_field().await.unwrap() {
+        let name = field.name().unwrap_or(&quot;&lt;无名字段&gt;&quot;).to_string();
+        let data = field.bytes().await.unwrap();
+
+        println!(&quot;字段 `{name}` 的长度是 {} 字节&quot;, data.len());
+    }
+}
+
+let app = Router::new().route(&quot;/upload&quot;, post(upload));</code></pre></figure>
+<p><code>next_field()</code> 返回 <code>Result&lt;Option&lt;Field&gt;, MultipartError&gt;</code>：</p>
+<ul><li><code>Ok(Some(field))</code>：拿到下一个字段；</li><li><code>Ok(None)</code>：所有字段读完了；</li><li><code>Err(err)</code>：解析或读取过程中出错（格式错误、超出大小限制、底层流出错等）。</li></ul>
+<p><code>Field</code> 是一个<strong>借用 <code>Multipart</code> 的临时值</strong>（带生命周期），它实现了 <code>Stream&lt;Item = Result&lt;Bytes, MultipartError&gt;&gt;</code>，可以通过 <code>chunk()</code> 一块块读，也可以用 <code>bytes()</code> / <code>text()</code> 一次性读完。<strong>读完后这个字段就失效了，必须丢弃后（或离开作用域后）才能取下一个字段</strong>——这一点由 Rust 的生命周期在编译期强制保证。</p>
+<div class="callout callout-warn"><div class="callout-title">必须放在参数列表最后</div><div class="callout-body"><p><code>Multipart</code> 实现了 <code>FromRequest</code>，需要<strong>消耗整个请求体</strong>。如果处理器还有多个参数，<code>Multipart</code> 必须是最后一个，否则编译器会报 trait 约束不满足。提取器顺序规则见<a href="extract.html">提取器</a>。</p></div></div>
+<h2 id="sec-3"><span class="h-text"><code>Field</code> 的常用方法</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>返回</th><th>说明</th></tr></thead><tbody><tr><td><code>name()</code></td><td><code>Option&lt;&amp;str&gt;</code></td><td>字段名，来自 <code>Content-Disposition: form-data; name=&quot;...&quot;</code></td></tr><tr><td><code>file_name()</code></td><td><code>Option&lt;&amp;str&gt;</code></td><td>文件名，来自 <code>Content-Disposition</code> 里的 <code>filename=&quot;...&quot;</code>；普通文本字段为 <code>None</code></td></tr><tr><td><code>content_type()</code></td><td><code>Option&lt;&amp;str&gt;</code></td><td>该字段的 <code>Content-Type</code>，例如 <code>image/png</code>、<code>text/plain; charset=utf-8</code></td></tr><tr><td><code>headers()</code></td><td><code>&amp;HeaderMap</code></td><td>该字段的全部头部</td></tr><tr><td><code>text()</code></td><td><code>Result&lt;String, MultipartError&gt;</code></td><td>把整个字段读成 UTF-8 字符串（消费字段）</td></tr><tr><td><code>bytes()</code></td><td><code>Result&lt;Bytes, MultipartError&gt;</code></td><td>把整个字段读成字节（消费字段）</td></tr><tr><td><code>chunk()</code></td><td><code>Result&lt;Option&lt;Bytes&gt;, MultipartError&gt;</code></td><td>读下一块；字段读完返回 <code>None</code>；需要 <code>&amp;mut self</code></td></tr></tbody></table></div>
+<p>区分「文本字段」和「文件字段」最直接的办法就是看 <code>file_name()</code> 是否为 <code>Some</code>：普通输入框只有 <code>name</code>，文件选择框两者都有。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::Multipart;
+
+async fn inspect(mut multipart: Multipart) -&gt; Result&lt;String, String&gt; {
+    let mut report = String::new();
+
+    while let Some(field) = multipart.next_field().await.map_err(|e| e.to_string())? {
+        let name = field.name().unwrap_or_default().to_string();
+        let file_name = field.file_name().map(str::to_string);
+        let content_type = field.content_type().map(str::to_string);
+
+        report.push_str(&amp;format!(
+            &quot;字段={name} 文件名={file_name:?} 类型={content_type:?}\n&quot;
+        ));
+    }
+
+    Ok(report)
+}</code></pre></figure>
+<h2 id="sec-4"><span class="h-text">大文件：边读边写，而不是一次读进内存</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p><code>field.bytes()</code> 会把整个字段先读进内存，适合小文件。如果是几十 MB 以上的上传，应该用 <code>chunk()</code> 循环读一块、写一块，内存占用只和块大小有关，与文件总大小无关：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::{Multipart, multipart::MultipartError};
+use tokio::io::AsyncWriteExt;
+
+async fn save_file(mut multipart: Multipart) -&gt; Result&lt;(), (axum::http::StatusCode, String)&gt; {
+    while let Some(mut field) = multipart.next_field().await.map_err(to_err)? {
+        // 只处理带文件名的字段
+        let Some(file_name) = field.file_name().map(str::to_string) else {
+            continue;
+        };
+
+        // 用 UUID 或时间戳重命名，避免重名覆盖；这里演示直接写入临时文件
+        let path = format!(&quot;/tmp/upload-{file_name}&quot;);
+        let mut file = tokio::fs::File::create(&amp;path)
+            .await
+            .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+        // 一块一块地读，一块一块地写
+        while let Some(chunk) = field.chunk().await.map_err(to_err)? {
+            file.write_all(&amp;chunk)
+                .await
+                .map_err(|e| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        }
+        file.flush().await.ok();
+
+        println!(&quot;已保存 {path}&quot;);
+    }
+
+    Ok(())
+}
+
+fn to_err(err: MultipartError) -&gt; (axum::http::StatusCode, String) {
+    (err.status(), err.body_text())
+}</code></pre></figure>
+<p>安全提醒：<strong>不要直接信任客户端传来的 <code>file_name</code> 拼路径</strong>，否则可能被 <code>../../etc/passwd</code> 之类的路径穿越攻击。至少在写入前用 <code>std::path::Path::new(&amp;file_name).file_name()</code> 取纯文件名，更稳妥的做法是后端生成随机文件名，数据库里再记录原始文件名。</p>
+<h2 id="sec-5"><span class="h-text">默认 2MB 限制与调整方式</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<p>为了安全起见，<code>Multipart</code> 默认把请求体大小限制在 <strong>2 MB</strong>。超过后在读取字段时返回错误，状态码是 <code>413 Payload Too Large</code>，响应体文本是 <code>Request payload is too large</code>。</p>
+<p>这个限制由 <code>DefaultBodyLimit</code> 控制，它对所有「通过 <code>with_limited_body</code> 读取请求体」的提取器（<code>Json</code>、<code>Form</code>、<code>Bytes</code>、<code>String</code>、<code>Multipart</code> 等）都生效：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::{DefaultBodyLimit, Multipart},
+    routing::post,
+    Router,
+};
+
+let app = Router::new()
+    .route(&quot;/upload&quot;, post(upload))
+    // 把这个路由的默认体积上限调到 50 MiB
+    .layer(DefaultBodyLimit::max(50 * 1024 * 1024));
+
+// 或者完全关闭默认限制（不推荐：需要自己在别处限流）
+// let app = Router::new().route(&quot;/upload&quot;, post(upload)).layer(DefaultBodyLimit::disable());</code></pre></figure>
+<p>也可以挂在单个路由上：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">let app = Router::new()
+    .route(
+        &quot;/upload&quot;,
+        post(upload).layer(DefaultBodyLimit::max(50 * 1024 * 1024)),
+    );</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">限制是整体的，不是每个字段的</div><div class="callout-body"><p><code>DefaultBodyLimit</code> 限制的是<strong>整个请求体</strong>，<code>Multipart</code> 并没有内置「单个文件最大多少」的选项。如果你需要限制单个字段的大小，可以在 <code>chunk()</code> 循环里自己计数，超过阈值就提前返回 413（此时连接会被关闭，不会读完剩余部分）。</p></div></div>
+<h2 id="sec-6"><span class="h-text">错误类型与状态码</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p><code>Multipart</code> 相关的错误分两层：</p>
+<ol><li><strong><code>MultipartRejection</code></strong>：提取器本身的拒绝类型，只有一种情况——<code>Content-Type</code> 头缺失、不是 <code>multipart/form-data</code>，或者找不到合法的 <code>boundary</code>，对应 <code>InvalidBoundary</code>，状态码 <strong>400 Bad Request</strong>。</li><li><strong><code>MultipartError</code></strong>：进入处理器之后，<code>next_field()</code> / <code>chunk()</code> / <code>bytes()</code> / <code>text()</code> 返回的错误。它提供两个方法：</li><ul><li><code>status()</code>：应该返回给客户端的状态码；</li><li><code>body_text()</code>：对应的响应体文本；</li><li>它本身也实现了 <code>IntoResponse</code>，所以处理器可以直接返回 <code>Result&lt;T, MultipartError&gt;</code>。</li></ul></ol>
+<div class="table-wrap"><table><thead><tr><th>错误场景</th><th>状态码</th></tr></thead><tbody><tr><td>缺少 <code>Content-Type</code>、boundary 不合法</td><td>400 Bad Request</td></tr><tr><td>表单格式错误、头部解码失败、字段数据不完整、流提前结束</td><td>400 Bad Request</td></tr><tr><td>字段或请求流超过大小限制（包括 <code>DefaultBodyLimit</code>）</td><td>413 Payload Too Large</td></tr><tr><td>底层读取失败（网络错误、I/O 错误）</td><td>500 Internal Server Error</td></tr></tbody></table></div>
+<p>下面是一个直接利用 <code>IntoResponse</code> 的错误处理写法：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::{Multipart, multipart::MultipartError};
+use axum::routing::post;
+use axum::Router;
+
+async fn upload(mut multipart: Multipart) -&gt; Result&lt;String, MultipartError&gt; {
+    let mut total = 0;
+
+    while let Some(mut field) = multipart.next_field().await? {
+        while let Some(chunk) = field.chunk().await? {
+            total += chunk.len();
+        }
+    }
+
+    Ok(format!(&quot;共收到 {total} 字节&quot;))
+}
+
+let app = Router::new().route(&quot;/upload&quot;, post(upload));</code></pre></figure>
+<p><code>?</code> 把错误直接往上抛，axum 会用 <code>MultipartError</code> 的 <code>IntoResponse</code> 实现生成带正确状态码和文本的响应。如果想返回自定义的 JSON 错误结构，可以用 <code>axum_extra::extract::WithRejection</code> 替换拒绝类型，见 <a href="axum-extra.html">axum-extra</a> 一章。</p>
+<h2 id="sec-7"><span class="h-text">用 curl 或 Rust 客户端测试</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<p>没有浏览器表单时，用 <code>curl</code> 的 <code>-F</code> 最方便：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Shell</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-bash"># 文本字段 + 文件字段
+curl -F &quot;note=hello&quot; -F &quot;avatar=@./photo.png&quot; http://127.0.0.1:3000/upload
+
+# 指定字段的 Content-Type
+curl -F &quot;avatar=@./photo.png;type=image/png&quot; http://127.0.0.1:3000/upload
+
+# 查看实际发出的请求体
+curl -v -F &quot;note=hello&quot; http://127.0.0.1:3000/upload</code></pre></figure>
+<p>在 Rust 测试里（例如结合<a href="testing.html">测试</a>一章的 <code>oneshot</code>），可以用 <code>reqwest</code> 的 <code>multipart::Form</code> 构造请求体，再转成 <code>Body</code> 发给 <code>Router</code>。</p>
+<h2 id="sec-8"><span class="h-text">与 <code>axum-extra</code> 的 <code>Multipart</code> 怎么选</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h2>
+<p><code>axum-extra</code> 里也有一个 <code>Multipart</code>（需要 <code>multipart</code> feature），接口几乎一样，区别在于<strong>字段独占性</strong>的保证方式：</p>
+<div class="table-wrap"><table><thead><tr><th></th><th><code>axum::extract::Multipart</code></th><th><code>axum_extra::extract::Multipart</code></th></tr></thead><tbody><tr><td>字段独占检查</td><td>编译期，通过生命周期限制</td><td>运行时，若前一个 <code>Field</code> 未释放就取下一个会返回错误</td></tr><tr><td><code>Field</code> 能否 <code>&#x27;static</code></td><td>不能，借用 <code>Multipart</code></td><td>可以，更方便丢进 <code>tokio::spawn</code> 或 <code>&#x27;static</code> 回调</td></tr><tr><td>推荐场景</td><td>一般的循环逐字段处理</td><td>需要把 <code>Field</code> 传给异步任务、不想处理生命周期时</td></tr></tbody></table></div>
+<p>一般项目用 axum 自带的就够了；如果遇到「<code>Field</code> 借用导致编译不过」的情况，再考虑 <code>axum-extra</code> 版本。</p>
+<h2 id="sec-9"><span class="h-text">和普通表单（<code>Form</code>）的区别</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h2>
+<ul><li><code>application/x-www-form-urlencoded</code> 或 <code>application/json</code>：用 axum 自带的 <code>Form</code> / <code>Json</code> 提取器，整个请求体反序列化成一个结构体。</li><li><code>multipart/form-data</code>：用 <code>Multipart</code>，逐个字段读取。它<strong>不能</strong>直接用 <code>#[derive(Deserialize)]</code> 的结构体反序列化，需要自己循环收集字段，或者把字段读出来后再拼成结构体。</li></ul>
+<h2 id="sec-10"><span class="h-text">本章检查清单</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h2>
+<ul><li>[ ] 开启 <code>axum</code> 的 <code>multipart</code> feature，表单设置 <code>enctype=&quot;multipart/form-data&quot;</code>。</li><li>[ ] <code>Multipart</code> 放在处理器参数最后一位。</li><li>[ ] 大文件用 <code>chunk()</code> 流式读写，不要一次性 <code>bytes()</code>。</li><li>[ ] 按业务用 <code>DefaultBodyLimit::max(...)</code> 调整体积上限，并自己限制单文件大小。</li><li>[ ] 不直接信任客户端文件名；错误统一通过 <code>MultipartError::status()</code> 与 <code>body_text()</code> 返回。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="sse.html"><span class="pager-dir">← 上一章</span><span class="pager-title">12 · SSE 服务器推送</span></a><a class="pager-card next" href="axum-extra.html"><span class="pager-dir">下一章 →</span><span class="pager-title">14 · axum-extra 扩展库</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

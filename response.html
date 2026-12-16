@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>响应 · axum 中文学习站</title>
+<meta name="description" content="任何实现了 IntoResponse 的类型都能从处理器返回；学会用元组组合状态码、响应头与响应体。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html" class="active" aria-current="page"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">响应</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/response/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 05 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>响应</h1>
+        <p class="page-en">axum::response · IntoResponse</p>
+        <p class="lede">任何实现了 IntoResponse 的类型都能从处理器返回；学会用元组组合状态码、响应头与响应体。</p>
+<p>在 axum 里生成响应非常直接：<strong>任何实现了 <code>IntoResponse</code> 的类型都能从处理器返回</strong>。</p>
+<h2 id="sec-1"><span class="h-text">构建响应</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p>axum 为常见类型都提供了 <code>IntoResponse</code> 实现：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Json,
+    response::{Html, IntoResponse},
+    http::{StatusCode, Uri, header::{self, HeaderMap, HeaderName}},
+};
+
+// `()` 得到一个空响应
+async fn empty() {}
+
+// String 的 content-type 是 `text/plain; charset=utf-8`
+async fn plain_text(uri: Uri) -&gt; String {
+    format!(&quot;Hi from {}&quot;, uri.path())
+}
+
+// Bytes 的 content-type 是 `application/octet-stream`
+async fn bytes() -&gt; Vec&lt;u8&gt; {
+    vec![1, 2, 3, 4]
+}
+
+// `Json` 的 content-type 是 `application/json`，适用于任何实现了 `serde::Serialize` 的类型
+async fn json() -&gt; Json&lt;Vec&lt;String&gt;&gt; {
+    Json(vec![&quot;foo&quot;.to_owned(), &quot;bar&quot;.to_owned()])
+}
+
+// `Html` 的 content-type 是 `text/html`
+async fn html() -&gt; Html&lt;&amp;&#x27;static str&gt; {
+    Html(&quot;&lt;p&gt;Hello, World!&lt;/p&gt;&quot;)
+}
+
+// `StatusCode` 得到一个带该状态码的空响应
+async fn status() -&gt; StatusCode {
+    StatusCode::NOT_FOUND
+}
+
+// `HeaderMap` 得到一个带若干响应头的空响应
+async fn headers() -&gt; HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::SERVER, &quot;axum&quot;.parse().unwrap());
+    headers
+}
+
+// 元组数组也可以表示响应头
+async fn array_headers() -&gt; [(HeaderName, &amp;&#x27;static str); 2] {
+    [
+        (header::SERVER, &quot;axum&quot;),
+        (header::CONTENT_TYPE, &quot;text/plain&quot;)
+    ]
+}
+
+// 用 `impl IntoResponse` 可以避免写出完整类型
+async fn impl_trait() -&gt; impl IntoResponse {
+    [
+        (header::SERVER, &quot;axum&quot;),
+        (header::CONTENT_TYPE, &quot;text/plain&quot;)
+    ]
+}</code></pre></figure>
+<h2 id="sec-2"><span class="h-text">用元组组合响应</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<p>把各个部分放进元组，就能拼出更复杂的响应：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Json,
+    response::IntoResponse,
+    http::{StatusCode, HeaderMap, Uri, header},
+    extract::Extension,
+};
+
+// `(StatusCode, impl IntoResponse)` 会覆盖响应的状态码
+async fn with_status(uri: Uri) -&gt; (StatusCode, String) {
+    (StatusCode::NOT_FOUND, format!(&quot;Not Found: {}&quot;, uri.path()))
+}
+
+// 用 `impl IntoResponse` 可以省去写完整类型
+async fn impl_trait(uri: Uri) -&gt; impl IntoResponse {
+    (StatusCode::NOT_FOUND, format!(&quot;Not Found: {}&quot;, uri.path()))
+}
+
+// `(HeaderMap, impl IntoResponse)` 追加响应头
+async fn with_headers() -&gt; impl IntoResponse {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, &quot;text/plain&quot;.parse().unwrap());
+    (headers, &quot;foo&quot;)
+}
+
+// 或者用元组数组更方便地构造响应头
+async fn with_array_headers() -&gt; impl IntoResponse {
+    ([(header::CONTENT_TYPE, &quot;text/plain&quot;)], &quot;foo&quot;)
+}
+
+// 自定义响应头可以直接用字符串做 key
+async fn with_array_headers_custom() -&gt; impl IntoResponse {
+    ([(&quot;x-custom&quot;, &quot;custom&quot;)], &quot;foo&quot;)
+}
+
+// `(StatusCode, headers, impl IntoResponse)` 同时设置状态码和响应头
+// `headers` 可以是 `HeaderMap`，也可以是元组数组
+async fn with_status_and_array_headers() -&gt; impl IntoResponse {
+    (
+        StatusCode::NOT_FOUND,
+        [(header::CONTENT_TYPE, &quot;text/plain&quot;)],
+        &quot;foo&quot;,
+    )
+}
+
+// `(Extension&lt;_&gt;, impl IntoResponse)` 设置响应扩展（response extensions）
+async fn with_status_extensions() -&gt; impl IntoResponse {
+    (
+        Extension(Foo(&quot;foo&quot;)),
+        &quot;foo&quot;,
+    )
+}
+
+#[derive(Clone)]
+struct Foo(&amp;&#x27;static str);
+
+// 或者把所有东西混着用
+async fn all_the_things(uri: Uri) -&gt; impl IntoResponse {
+    let mut header_map = HeaderMap::new();
+    if uri.path() == &quot;/&quot; {
+        header_map.insert(header::SERVER, &quot;axum&quot;.parse().unwrap());
+    }
+
+    (
+        // 设置状态码
+        StatusCode::NOT_FOUND,
+        // 用数组设置响应头
+        [(&quot;x-custom&quot;, &quot;custom&quot;)],
+        // 一些扩展
+        Extension(Foo(&quot;foo&quot;)),
+        Extension(Foo(&quot;bar&quot;)),
+        // 动态构造的更多响应头
+        header_map,
+        // 最后是响应体
+        &quot;foo&quot;,
+    )
+}</code></pre></figure>
+<p>一般来说，你可以返回下面这些元组形式：</p>
+<ul><li><code>(StatusCode, impl IntoResponse)</code></li><li><code>(Parts, impl IntoResponse)</code>（<code>Parts</code> 指 <code>http::response::Parts</code>）</li><li><code>(Response&lt;()&gt;, impl IntoResponse)</code></li><li><code>(T1, .., Tn, impl IntoResponse)</code>，其中 <code>T1</code> 到 <code>Tn</code> 都实现了 <code>IntoResponseParts</code></li><li><code>(StatusCode, T1, .., Tn, impl IntoResponse)</code>，其中 <code>T1</code> 到 <code>Tn</code> 都实现了 <code>IntoResponseParts</code></li><li><code>(Parts, T1, .., Tn, impl IntoResponse)</code>，其中 <code>T1</code> 到 <code>Tn</code> 都实现了 <code>IntoResponseParts</code></li><li><code>(Response&lt;()&gt;, T1, .., Tn, impl IntoResponse)</code>，其中 <code>T1</code> 到 <code>Tn</code> 都实现了 <code>IntoResponseParts</code></li></ul>
+<p>因为这些“部件”类型只能设置响应头和扩展，你<strong>不会</strong>不小心把状态码或响应体覆盖掉。</p>
+<div class="callout callout-note"><div class="callout-title">常见的 IntoResponseParts</div><div class="callout-body"><p><code>HeaderMap</code>、<code>[(HeaderName, &amp;str); N]</code>、<code>[(String, String); N]</code>、<code>Extension&lt;T&gt;</code>、<code>AppendHeaders</code> 等都实现了它。</p></div></div>
+<h2 id="sec-3"><span class="h-text">需要更底层控制时</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>需要精细控制一切时，可以直接构造 <code>Response</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Json,
+    response::{IntoResponse, Response},
+    body::Body,
+    http::StatusCode,
+};
+
+async fn response() -&gt; Response {
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(&quot;x-foo&quot;, &quot;custom header&quot;)
+        .body(Body::from(&quot;not found&quot;))
+        .unwrap()
+}</code></pre></figure>
+<h2 id="sec-4"><span class="h-text">返回不同的响应类型</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p>如果处理器需要返回多种响应类型，而 <code>Result&lt;T, E&gt;</code> 又不太合适，可以对每个分支调用 <code>.into_response()</code>，统一转成 <code>axum::response::Response</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    response::{IntoResponse, Redirect, Response},
+    http::StatusCode,
+};
+
+async fn handle() -&gt; Response {
+    if something() {
+        &quot;All good!&quot;.into_response()
+    } else if something_else() {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &quot;Something went wrong...&quot;,
+        ).into_response()
+    } else {
+        Redirect::to(&quot;/&quot;).into_response()
+    }
+}
+
+fn something() -&gt; bool {
+    // ...
+    true
+}
+
+fn something_else() -&gt; bool {
+    // ...
+    true
+}</code></pre></figure>
+<p>常见的响应类型还有：</p>
+<ul><li><code>Html&lt;T&gt;</code>：HTML 响应；</li><li><code>Redirect</code>：重定向，例如 <code>Redirect::to(&quot;/&quot;)</code>；</li><li><code>NoContent</code>：<code>204 No Content</code>；</li><li><code>AppendHeaders</code>：追加响应头；</li><li><code>Sse&lt;S&gt;</code>：Server-Sent Events（需要 <code>tokio</code> feature）。</li></ul>
+<h2 id="sec-5"><span class="h-text">关于 <code>impl IntoResponse</code></span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<p>可以用 <code>impl IntoResponse</code> 作为处理器返回类型，避免手写很长的类型。比如：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::http::StatusCode;
+
+async fn handler() -&gt; (StatusCode, [(&amp;&#x27;static str, &amp;&#x27;static str); 1], &amp;&#x27;static str) {
+    (StatusCode::OK, [(&quot;x-foo&quot;, &quot;bar&quot;)], &quot;Hello, World!&quot;)
+}</code></pre></figure>
+<p>用 <code>impl IntoResponse</code> 会更好写：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, response::IntoResponse};
+
+async fn impl_into_response() -&gt; impl IntoResponse {
+    (StatusCode::OK, [(&quot;x-foo&quot;, &quot;bar&quot;)], &quot;Hello, World!&quot;)
+}</code></pre></figure>
+<p>但它有几个限制。</p>
+<h3 id="sec-6"><span class="h-text">限制一：只能返回单一类型</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h3>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">编译失败示例</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, response::IntoResponse};
+
+async fn handler() -&gt; impl IntoResponse {
+    if check_something() {
+        StatusCode::NOT_FOUND
+    } else {
+        &quot;Hello, World!&quot;
+    }
+}
+
+fn check_something() -&gt; bool {
+    false
+}</code></pre></figure>
+<p>这个函数有时返回 <code>StatusCode</code>，有时返回 <code>&amp;&#x27;static str</code>，而 <code>impl Trait</code> 要求只能有一个具体类型，所以编译不过。</p>
+<h3 id="sec-7"><span class="h-text">限制二：和 <code>Result</code>、<code>?</code> 一起用时会导致类型推断失败</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h3>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">编译失败示例</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, response::IntoResponse};
+
+async fn handler() -&gt; impl IntoResponse {
+    create_thing()?;
+    Ok(StatusCode::CREATED)
+}
+
+fn create_thing() -&gt; Result&lt;(), StatusCode&gt; {
+    Ok(())
+}</code></pre></figure>
+<p>原因是 <code>?</code> 可以借助 <code>From</code> trait 把错误转换成别的错误类型，但它不知道该转成哪种类型——返回类型只写了 <code>impl IntoResponse</code>。</p>
+<p>写成 <code>Result&lt;impl IntoResponse, impl IntoResponse&gt;</code> 也经常不行：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">编译失败示例</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, response::IntoResponse};
+
+async fn handler() -&gt; Result&lt;impl IntoResponse, impl IntoResponse&gt; {
+    create_thing()?;
+    Ok(StatusCode::CREATED)
+}
+
+fn create_thing() -&gt; Result&lt;(), StatusCode&gt; {
+    Ok(())
+}</code></pre></figure>
+<p>解决办法是给错误指定一个<strong>具体类型</strong>，比如：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, response::IntoResponse};
+
+async fn handler() -&gt; Result&lt;impl IntoResponse, StatusCode&gt; {
+    create_thing()?;
+    Ok(StatusCode::CREATED)
+}
+
+fn create_thing() -&gt; Result&lt;(), StatusCode&gt; {
+    Ok(())
+}</code></pre></figure>
+<div class="callout callout-tip"><div class="callout-title">实践建议</div><div class="callout-body"><p>因为上面这些限制，官方建议：<strong>除非你已经熟悉 <code>impl Trait</code> 的细节，否则尽量不要用 <code>impl IntoResponse</code></strong>。需要返回多种类型时，直接用 <code>.into_response()</code> 统一成 <code>Response</code>，或者定义具体的错误类型配合 <code>Result&lt;T, E&gt;</code>。</p></div></div>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="extract.html"><span class="pager-dir">← 上一章</span><span class="pager-title">04 · 提取器</span></a><a class="pager-card next" href="error-handling.html"><span class="pager-dir">下一章 →</span><span class="pager-title">06 · 错误处理</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

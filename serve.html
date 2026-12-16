@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>启动服务 · axum 中文学习站</title>
+<meta name="description" content="用 tokio 监听端口并运行应用：绑定地址、优雅关闭、连接信息，以及 serve 的返回值说明。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html" class="active" aria-current="page"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">启动服务</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/serve/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 09 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>启动服务</h1>
+        <p class="page-en">axum::serve</p>
+        <p class="lede">用 tokio 监听端口并运行应用：绑定地址、优雅关闭、连接信息，以及 serve 的返回值说明。</p>
+<p>把路由器和处理器都写好之后，最后一步是<strong>监听端口、运行应用</strong>。axum 用 <code>axum::serve</code> 把这件事变得非常简单。</p>
+<h2 id="sec-1"><span class="h-text">最小启动模板</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{routing::get, Router};
+
+#[tokio::main]
+async fn main() {
+    let app = Router::new().route(&quot;/&quot;, get(|| async { &quot;Hello, World!&quot; }));
+
+    // 绑定地址并启动服务
+    let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+    axum::serve(listener, app).await.unwrap();
+}</code></pre></figure>
+<p><code>axum::serve(listener, make_service)</code> 需要：</p>
+<ul><li>一个实现了 <code>axum::serve::Listener</code> 的监听器——最常用的是 <code>tokio::net::TcpListener</code>；</li><li>一个能接收连接并产生服务的 <code>make_service</code>——<code>Router&lt;()&gt;</code> 可以直接传进去。</li></ul>
+<p><code>axum::serve</code> 同时支持 HTTP/1 和 HTTP/2。它的定位是「刻意保持简单、不提供配置」；如果你需要更细的配置（比如 bind 选项、连接自动配置等），直接用 <code>hyper</code> 或 <code>hyper-util</code>。</p>
+<div class="callout callout-warn"><div class="callout-title">必须是 <code>Router&lt;()&gt;</code></div><div class="callout-body"><p>还记得 <code>Router&lt;S&gt;</code> 的含义吗？<code>S</code> 表示<strong>还缺</strong>的状态类型。只有 <code>Router&lt;()&gt;</code>（不缺任何状态）才能交给 <code>serve</code>。用了 <code>State</code> 提取器后，记得调用 <code>.with_state(...)</code>。见<a href="state.html">共享状态</a>。</p></div></div>
+<h3 id="sec-2"><span class="h-text">绑定地址怎么选</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h3>
+<ul><li><code>0.0.0.0:3000</code>：监听本机所有网卡，局域网内其他设备也能访问（<strong>仅建议开发时这样用</strong>）。</li><li><code>127.0.0.1:3000</code>：只监听本机回环地址，只有本机能访问。</li><li><code>0.0.0.0:0</code>：让操作系统分配一个空闲端口；之后可以用 <code>listener.local_addr()</code> 拿到实际端口（测试里很常用）。</li></ul>
+<h2 id="sec-3"><span class="h-text">serve 可以运行什么</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>除了 <code>Router</code>，<code>MethodRouter</code> 和单个 <code>Handler</code> 也能直接传给 <code>serve</code>：</p>
+<p><strong>运行一个 <code>MethodRouter</code>：</strong></p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::routing::get;
+
+let router = get(|| async { &quot;Hello, World!&quot; });
+
+let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+axum::serve(listener, router).await.unwrap();</code></pre></figure>
+<p><strong>运行一个 <code>Handler</code>：</strong></p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::handler::HandlerWithoutStateExt;
+
+async fn handler() -&gt; &amp;&#x27;static str {
+    &quot;Hello, World!&quot;
+}
+
+let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+axum::serve(listener, handler.into_make_service()).await.unwrap();</code></pre></figure>
+<h2 id="sec-4"><span class="h-text">优雅关闭（graceful shutdown）</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p>直接 Ctrl+C 停止进程时，正在处理中的请求会被打断。<code>Serve</code> 提供了 <code>with_graceful_shutdown</code>：收到关闭信号后停止接收新连接，并<strong>等待已开始的请求完成</strong>。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use std::time::Duration;
+use axum::{http::StatusCode, routing::get, Router};
+use tokio::net::TcpListener;
+use tokio::signal;
+use tower_http::timeout::TimeoutLayer;
+
+#[tokio::main]
+async fn main() {
+    let app = Router::new()
+        .route(&quot;/slow&quot;, get(|| tokio::time::sleep(Duration::from_secs(5))))
+        .layer(
+            // 优雅关闭会等待进行中的请求完成，
+            // 再加一个超时层，避免请求永远挂着导致关不掉服务
+            TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                Duration::from_secs(10),
+            ),
+        );
+
+    let listener = TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .unwrap();
+}
+
+/// 等到 Ctrl+C 或（Unix 上的）SIGTERM 后返回
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        signal::ctrl_c().await.expect(&quot;安装 Ctrl+C 处理器失败&quot;);
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect(&quot;安装终止信号处理器失败&quot;)
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::&lt;()&gt;();
+
+    tokio::select! {
+        _ = ctrl_c =&gt; {},
+        _ = terminate =&gt; {},
+    }
+}</code></pre></figure>
+<div class="callout callout-note"><div class="callout-title">需要哪些 feature</div><div class="callout-body"><ul><li>tokio 需要启用 <code>signal</code> feature（用 <code>full</code> 就已经包含）；</li><li><code>TimeoutLayer</code> 来自 <code>tower-http</code>，需要添加 <code>tower-http = { version = &quot;0.6&quot;, features = [&quot;timeout&quot;] }</code>。</li></ul></div></div>
+<h2 id="sec-5"><span class="h-text">获取连接信息：ConnectInfo</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<p>有时处理器需要知道客户端的地址（比如做限流、审计）。用 <code>ConnectInfo&lt;T&gt;</code> 提取器，并在启动时通过 <code>into_make_service_with_connect_info</code> 把连接信息传进去：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use std::net::SocketAddr;
+use axum::{Router, routing::get, extract::ConnectInfo};
+
+#[tokio::main]
+async fn main() {
+    let app = Router::new().route(
+        &quot;/&quot;,
+        get(|ConnectInfo(addr): ConnectInfo&lt;SocketAddr&gt;| async move {
+            format!(&quot;你的地址是 {addr}&quot;)
+        }),
+    );
+
+    let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::&lt;SocketAddr&gt;(),
+    )
+    .await
+    .unwrap();
+}</code></pre></figure>
+<p>如果处理器里写了 <code>ConnectInfo&lt;SocketAddr&gt;</code>，却直接传普通 <code>app</code> 给 <code>serve</code>，请求会因为提取失败而得到 500。这时要么改用 <code>into_make_service_with_connect_info</code>，要么在测试中用 <code>MockConnectInfo</code> 层（见<a href="testing.html">测试</a>）。</p>
+<h2 id="sec-6"><span class="h-text">关于 <code>serve</code> 的返回值</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p><code>axum::serve(...).await</code> 的 Future 虽然签名上返回 <code>io::Result&lt;()&gt;</code>，但它<strong>正常运行时永远不会结束</strong>；TCP socket 上的错误会在内部处理掉（当前实现是短暂休眠约 1 秒后继续），不会通过返回值抛出来。</p>
+<p>所以你会看到两种常见写法：</p>
+<ul><li><code>.await.unwrap();</code> —— 用于 <code>main</code> 最后一行；</li><li><code>.await;</code> —— 直接忽略结果（因为编译器不会抱怨未处理的 <code>Result</code> 时更简洁）。</li></ul>
+<p>如果希望程序能优雅退出，需要配合 <code>with_graceful_shutdown(...)</code>，它会让 <code>serve</code> 在收到关闭信号并等完在途请求后结束。</p>
+<h2 id="sec-7"><span class="h-text">相关链接</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<ul><li><a href="testing.html">测试</a>：不想启动真实服务器时怎么测。</li><li><a href="middleware.html">中间件</a>：启动前给 <code>app</code> 加日志、超时等层。</li><li><a href="error-handling.html">错误处理</a>：中间件和服务的错误怎么转成响应。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="state.html"><span class="pager-dir">← 上一章</span><span class="pager-title">08 · 共享状态</span></a><a class="pager-card next" href="testing.html"><span class="pager-dir">下一章 →</span><span class="pager-title">10 · 测试</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

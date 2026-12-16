@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>错误处理 · axum 中文学习站</title>
+<meta name="description" content="axum 用类型系统保证每个请求一定有响应：Infallible、可失败的 Service，以及 HandleErrorLayer。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html" class="active" aria-current="page"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">错误处理</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/error_handling/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 06 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>错误处理</h1>
+        <p class="page-en">axum::error_handling</p>
+        <p class="lede">axum 用类型系统保证每个请求一定有响应：Infallible、可失败的 Service，以及 HandleErrorLayer。</p>
+<p>axum 的错误处理模型建立在类型系统之上：它要求应用里的服务<strong>永远不产生“未被处理的错误”</strong>。理解这一点，后面所有写法都会顺理成章。</p>
+<h2 id="sec-1"><span class="h-text">axum 的错误处理模型</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p>axum 构建在 <code>tower::Service</code> 之上，而 <code>tower::Service</code> 通过关联类型 <code>Error</code> 来携带错误。如果某个 <code>Service</code> 产生了错误，并且这个错误一路冒泡到 hyper，那么连接会被<strong>直接终止</strong>，客户端收不到任何响应。</p>
+<p>这通常不是我们想要的结果。所以 axum 借助类型系统保证：<strong>你总会产出一个响应</strong>。</p>
+<p>做法是：axum 要求所有服务的错误类型都是 <code>Infallible</code>——一个“永远不会发生”的错误类型。也就是说，从类型层面就不允许有错误漏到 hyper。</p>
+<p>这意味着，如果你写出这样的处理器：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::http::StatusCode;
+
+async fn handler() -&gt; Result&lt;String, StatusCode&gt; {
+    // ...
+    todo!()
+}</code></pre></figure>
+<p>虽然看起来它可能用 <code>StatusCode</code> 失败，但这其实<strong>不算“错误”</strong>。当处理器返回 <code>Err(some_status_code)</code> 时，它依然会通过 <code>StatusCode</code> 的 <code>IntoResponse</code> 实现被转换成一个 <code>Response</code>，正常发送给客户端。</p>
+<p>不管返回的是 <code>Err(StatusCode::NOT_FOUND)</code> 还是 <code>Err(StatusCode::INTERNAL_SERVER_ERROR)</code>，在 axum 眼里都不算错误——只是两种不同的响应而已。</p>
+<div class="callout callout-tip"><div class="callout-title">更实用的做法</div><div class="callout-body"><p>比起直接用 <code>StatusCode</code>，更好的方式是使用一个<strong>中间错误类型</strong>，并让它实现 <code>IntoResponse</code>（或者通过 <code>?</code> 的 <code>From</code> 转换链最终能变成 <code>Response</code>）。这样处理器里就可以愉快地用 <code>?</code> 了：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+
+// 自定义错误类型
+enum AppError {
+    UserNotFound,
+    DatabaseDown,
+    // ...
+}
+
+impl IntoResponse for AppError {
+    fn into_response(self) -&gt; Response {
+        let (status, message) = match self {
+            AppError::UserNotFound =&gt; (StatusCode::NOT_FOUND, &quot;user not found&quot;),
+            AppError::DatabaseDown =&gt; (StatusCode::INTERNAL_SERVER_ERROR, &quot;database error&quot;),
+        };
+        (status, message).into_response()
+    }
+}
+
+async fn handler() -&gt; Result&lt;&amp;&#x27;static str, AppError&gt; {
+    let user = load_user().await?; // `?` 把具体错误转换成 `AppError`
+    Ok(&quot;ok&quot;)
+}
+
+async fn load_user() -&gt; Result&lt;(), AppError&gt; {
+    Ok(())
+}</code></pre></figure>
+<p>官方示例：<a href="https://github.com/tokio-rs/axum/blob/main/examples/anyhow-error-response/src/main.rs" target="_blank" rel="noopener"><code>anyhow-error-response</code></a>（通用的 boxed 错误）、<a href="https://github.com/tokio-rs/axum/blob/main/examples/error-handling/src/main.rs" target="_blank" rel="noopener"><code>error-handling</code></a>（应用定制的详细错误）。</p></div></div>
+<p>同样的规则也适用于<strong>提取器</strong>：如果提取器不匹配请求，请求会被拒绝并直接返回一个响应，你的处理器不会被调用。如何处理提取器失败，见<a href="extract.html#sec-5">提取器：处理提取器拒绝</a>。</p>
+<h2 id="sec-2"><span class="h-text">路由到可能失败的 Service</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<p>如果你只写 <code>async fn</code> 处理器，基本不用操心错误。但如果你嵌入了普通的 <code>Service</code>，或者应用了中间件——它们可能产生错误——你就必须告诉 axum 怎么把这些错误转换成响应。</p>
+<p>用 <code>HandleError</code> 包装一个可能失败的服务：它把错误转成响应，并把服务的错误类型从具体错误（如 <code>anyhow::Error</code>）变成 <code>Infallible</code>。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    body::Body,
+    http::{Request, Response, StatusCode},
+    error_handling::HandleError,
+};
+
+async fn thing_that_might_fail() -&gt; Result&lt;(), anyhow::Error&gt; {
+    Ok(())
+    // ...
+}
+
+// 这个服务可能以 `anyhow::Error` 失败
+let some_fallible_service = tower::service_fn(|_req| async {
+    thing_that_might_fail().await?;
+    Ok::&lt;_, anyhow::Error&gt;(Response::new(Body::empty()))
+});
+
+let app = Router::new().route_service(
+    &quot;/&quot;,
+    // 不能直接把 `some_fallible_service` 路由上去，因为它可能失败。
+    // 必须用 `HandleError`：它把错误转成响应，并把错误类型从
+    // `anyhow::Error` 变成 `Infallible`。
+    HandleError::new(some_fallible_service, handle_anyhow_error),
+);
+
+// 错误处理函数：把错误转换成实现了 `IntoResponse` 的东西
+async fn handle_anyhow_error(err: anyhow::Error) -&gt; (StatusCode, String) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!(&quot;Something went wrong: {err}&quot;),
+    )
+}</code></pre></figure>
+<h2 id="sec-3"><span class="h-text">处理可能失败的中间件</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>同样的道理，中间件产生的错误也必须处理。这时使用 <code>HandleErrorLayer</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    BoxError,
+    routing::get,
+    http::StatusCode,
+    error_handling::HandleErrorLayer,
+};
+use std::time::Duration;
+use tower::ServiceBuilder;
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async {}))
+    .layer(
+        ServiceBuilder::new()
+            // `timeout` 会在处理太慢时产生错误，所以必须处理这些错误
+            .layer(HandleErrorLayer::new(handle_timeout_error))
+            .timeout(Duration::from_secs(30))
+    );
+
+async fn handle_timeout_error(err: BoxError) -&gt; (StatusCode, String) {
+    if err.is::&lt;tower::timeout::error::Elapsed&gt;() {
+        (
+            StatusCode::REQUEST_TIMEOUT,
+            &quot;Request took too long&quot;.to_string(),
+        )
+    } else {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!(&quot;Unhandled internal error: {err}&quot;),
+        )
+    }
+}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">顺序很重要</div><div class="callout-body"><p><code>HandleErrorLayer</code> 必须放在<strong>会产生错误的那个层的外面（上方）</strong>，因为错误是从内层往外层传的。上面代码里先 <code>HandleErrorLayer</code> 后 <code>timeout</code>，因为 <code>ServiceBuilder</code> 是自上而下执行的：请求先进入 <code>HandleErrorLayer</code> 那一层，再进入 <code>timeout</code>，所以 <code>timeout</code> 抛出的错误会先被上方的 <code>HandleErrorLayer</code> 接住。</p></div></div>
+<h2 id="sec-4"><span class="h-text">在错误处理函数里使用提取器</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p><code>HandleErrorLayer</code> 还支持在错误处理函数里运行提取器：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    BoxError,
+    routing::get,
+    http::{StatusCode, Method, Uri},
+    error_handling::HandleErrorLayer,
+};
+use std::time::Duration;
+use tower::ServiceBuilder;
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async {}))
+    .layer(
+        ServiceBuilder::new()
+            // `timeout` 会在处理太慢时产生错误，所以必须处理这些错误
+            .layer(HandleErrorLayer::new(handle_timeout_error))
+            .timeout(Duration::from_secs(30))
+    );
+
+async fn handle_timeout_error(
+    // `Method` 和 `Uri` 是提取器，所以可以放在这里
+    method: Method,
+    uri: Uri,
+    // 最后一个参数必须是错误本身
+    err: BoxError,
+) -&gt; (StatusCode, String) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        format!(&quot;`{method} {uri}` failed with {err}&quot;),
+    )
+}</code></pre></figure>
+<p>规则和处理器一样：错误必须是<strong>最后一个参数</strong>，它前面的参数都是提取器。</p>
+<h2 id="sec-5"><span class="h-text">小结</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>是否可能产生“错误”</th><th>处理方式</th></tr></thead><tbody><tr><td><code>async fn</code> 处理器返回 <code>Result&lt;T, E&gt;</code></td><td>否</td><td><code>E</code> 实现 <code>IntoResponse</code>，错误会变成响应</td></tr><tr><td>提取器失败</td><td>否</td><td>提取器的 <code>Rejection</code> 实现 <code>IntoResponse</code>，直接返回响应</td></tr><tr><td>路由到普通 <code>Service</code></td><td>是</td><td><code>HandleError::new(service, handler)</code></td></tr><tr><td>中间件（如超时、限流）</td><td>是</td><td><code>HandleErrorLayer::new(handler)</code>，放在对应层的外面</td></tr></tbody></table></div>
+<p>核心心法：<strong>axum 里所有服务都必须以 <code>Infallible</code> 为错误类型</strong>；一旦引入可能失败的东西，就用 <code>HandleError</code> / <code>HandleErrorLayer</code> 把它“接住”，转换成响应。</p>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="response.html"><span class="pager-dir">← 上一章</span><span class="pager-title">05 · 响应</span></a><a class="pager-card next" href="middleware.html"><span class="pager-dir">下一章 →</span><span class="pager-title">07 · 中间件</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

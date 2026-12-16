@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路由 · axum 中文学习站</title>
+<meta name="description" content="把不同的路径和方法映射到对应的处理器或服务：静态路径、路径参数、通配符、嵌套、合并与回退。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html" class="active" aria-current="page"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">路由</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/routing/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 02 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>路由</h1>
+        <p class="page-en">axum::routing · Router</p>
+        <p class="lede">把不同的路径和方法映射到对应的处理器或服务：静态路径、路径参数、通配符、嵌套、合并与回退。</p>
+<p>路由解决的问题只有一个：<strong>哪个路径、哪种 HTTP 方法，交给哪个处理器或服务处理</strong>。在 axum 里，这件事由 <code>Router</code> 完成。</p>
+<h2 id="sec-1"><span class="h-text">最基础的路由</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::get};
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(root))
+    .route(&quot;/foo&quot;, get(get_foo).post(post_foo))
+    .route(&quot;/foo/bar&quot;, get(foo_bar));
+
+async fn root() {}
+async fn get_foo() {}
+async fn post_foo() {}
+async fn foo_bar() {}</code></pre></figure>
+<p><code>Router::new()</code> 创建的路由器默认对所有请求返回 <code>404 Not Found</code>。每调用一次 <code>.route(path, method_router)</code>，就登记一条「路径 + 方法路由器」的映射。</p>
+<div class="callout callout-note"><div class="callout-title">方法路由器（MethodRouter）</div><div class="callout-body"><p><code>get(...)</code>、<code>post(...)</code>、<code>delete(...)</code>、<code>any(...)</code> 等函数返回的是 <code>MethodRouter</code>。它本身也是一个服务，可以链式接多个方法：<code>get(get_foo).post(post_foo)</code>。</p></div></div>
+<h2 id="sec-2"><span class="h-text">静态路径</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">/
+/foo
+/users/123</code></pre></figure>
+<p>如果请求路径与 <code>path</code> 完全一致，就会调用对应的服务。</p>
+<h2 id="sec-3"><span class="h-text">路径捕获（Captures）</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>路径中可以包含形如 <code>/{key}</code> 的片段：它匹配任意<strong>单个</strong>路径段，并把捕获到的值存到名字 <code>key</code> 下。除了非法路径 <code>//</code> 之外，捕获到的值允许是零长度。</p>
+<p>每个路径段最多只能有一个捕获，但捕获前后可以有静态前缀或后缀。例如：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">/{key}
+/users/{id}
+/users/{id}/tweets
+/avatars/{id}.jpg
+/avatars/{id}.png</code></pre></figure>
+<p>捕获到的值用 <code>Path</code> 提取器取出：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::get, extract::Path};
+
+let app = Router::new().route(&quot;/users/{id}&quot;, get(show_user));
+
+async fn show_user(Path(id): Path&lt;u64&gt;) {
+    // ...
+}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">捕获不能做类型或正则约束</div><div class="callout-body"><p>axum 无法创建“只匹配数字”或“只匹配某个正则”的路径段，你必须自己在处理器里校验/解析。另外，如果想知道“匹配到的路由模式”而不是实际路径，可以用 <code>MatchedPath</code> 提取器。</p></div></div>
+<h3 id="sec-4"><span class="h-text">空捕获与混合规则</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h3>
+<ul><li>捕获不能为空：例如 <code>/a/</code> 不会匹配 <code>/a/{capture}</code>，<code>/.png</code> 不会匹配 <code>/{image}.png</code>。</li><li>你可以使用「带静态前缀的捕获」或「带静态后缀的捕获」，或者「同时带前缀和后缀的单个捕获」，但<strong>这几种捕获不能混用</strong>；它们可以和静态路由以及独立的 <code>/{key}</code> 捕获混用。</li><li>当多个模式都能匹配时：<strong>静态段优先</strong>，其次是静态前缀或后缀最长的捕获。</li></ul>
+<p>合法的混合路由集合示例：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">/logo.png, /author.jpg, /{id}.png, /{id}.jpg, /{other_file}
+不能同时添加 /old-{id}.png 或 /post-{id}
+
+/logo.png, /avatar-{id}.jpg, /{other_file}
+不能同时添加 /{id}.jpg, /avatar-{id}.png</code></pre></figure>
+<p>匹配是<strong>逐层路径段</strong>进行的：只要某个路径整体能匹配（哪怕是因为通配符），就会选它。比如请求 <code>/foobar/baz</code> 时：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">/foobar/{*wildcard}
+/foo{wildcard}/baz</code></pre></figure>
+<p>axum 会选第一条——因为它在最左边出现差异的路径段上匹配得更好，而且整条路径也能匹配。</p>
+<h2 id="sec-5"><span class="h-text">通配符（Wildcards）</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<p>路径可以以 <code>/{*key}</code> 结尾，匹配<strong>所有剩余路径段</strong>，并把捕获到的内容存到 <code>key</code> 下：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">/{*key}
+/assets/{*path}
+/{id}/{repo}/{*tree}</code></pre></figure>
+<p>注意 <code>/{*key}</code> <strong>不匹配空段</strong>：</p>
+<ul><li><code>/{*key}</code> 不匹配 <code>/</code>，但匹配 <code>/a</code>、<code>/a/</code> 等。</li><li><code>/x/{*key}</code> 不匹配 <code>/x</code> 或 <code>/x/</code>，但匹配 <code>/x/a</code>、<code>/x/a/</code> 等。</li></ul>
+<p>通配符同样用 <code>Path</code> 提取：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    routing::get,
+    extract::Path,
+};
+
+let app: Router = Router::new().route(&quot;/{*key}&quot;, get(handler));
+
+async fn handler(Path(path): Path&lt;String&gt;) -&gt; String {
+    path
+}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">通配符不包含前导斜杠</div><div class="callout-body"><p>对于路由 <code>/foo/{*rest}</code> 和实际路径 <code>/foo/bar/baz</code>，<code>rest</code> 的值是 <code>bar/baz</code>，不含开头的 <code>/</code>。</p></div></div>
+<h2 id="sec-6"><span class="h-text">同一路径接受多种方法</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p>可以一次性链式写好：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::{get, delete}, extract::Path};
+
+let app = Router::new().route(
+    &quot;/&quot;,
+    get(get_root).post(post_root).delete(delete_root),
+);
+
+async fn get_root() {}
+async fn post_root() {}
+async fn delete_root() {}</code></pre></figure>
+<p>也可以分多次 <code>.route()</code> 逐个添加（axum 会把它们合并到同一路径的方法路由器上）：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">let app = Router::new()
+    .route(&quot;/&quot;, get(get_root))
+    .route(&quot;/&quot;, post(post_root))
+    .route(&quot;/&quot;, delete(delete_root));</code></pre></figure>
+<h2 id="sec-7"><span class="h-text">完整示例</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::{get, delete}, extract::Path};
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(root))
+    .route(&quot;/users&quot;, get(list_users).post(create_user))
+    .route(&quot;/users/{id}&quot;, get(show_user))
+    .route(&quot;/api/{version}/users/{id}/action&quot;, delete(do_users_action))
+    .route(&quot;/assets/{*path}&quot;, get(serve_asset));
+
+async fn root() {}
+async fn list_users() {}
+async fn create_user() {}
+async fn show_user(Path(id): Path&lt;u64&gt;) {}
+async fn do_users_action(Path((version, id)): Path&lt;(String, u64)&gt;) {}
+async fn serve_asset(Path(path): Path&lt;String&gt;) {}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">路由冲突会 panic</div><div class="callout-body"><ul><li>如果新路由与已有路由重叠，<code>.route()</code> 会 <strong>panic</strong>。例如两次注册 <code>&quot;/&quot;</code> 且都是 <code>get(...)</code>。</li><li>但静态路由 <code>/foo</code> 和动态路由 <code>/{key}</code> <strong>不算重叠</strong>，并且 <code>/foo</code> 优先。</li><li>如果 <code>path</code> 为空、或不以 <code>/</code> 开头（比如 <code>&quot;Cargo.lock&quot;</code>），也会 panic。</li><li>用 <code>Router::nest</code> 嵌套时，被嵌套的路径仍然是相对片段，必须以 <code>/</code> 开头（写 <code>&quot;/Cargo.lock&quot;</code> 而不是 <code>&quot;Cargo.lock&quot;</code>）。</li></ul></div></div>
+<h2 id="sec-8"><span class="h-text">路由到任意 Service</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h2>
+<p>除了处理器，<code>Router</code> 也可以直接路由到一个 <code>tower::Service</code>：</p>
+<ul><li><code>Router::route_service(path, service)</code>：接受任何 <code>Service&lt;Request&gt;</code>，其响应实现 <code>IntoResponse</code>，<strong>错误类型必须是 <code>Infallible</code></strong>；所有 HTTP 方法都会转发给它。</li><li>也可以配合 <code>.route()</code> 使用 <code>get_service(service)</code>、<code>post_service(service)</code>、<code>any_service(service)</code> 等，只匹配特定方法。</li></ul>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    body::Body,
+    routing::any_service,
+    extract::Request,
+};
+use http::Response;
+use std::convert::Infallible;
+use tower::service_fn;
+use tower_http::services::ServeFile;
+
+let app = Router::new()
+    .route(
+        &quot;/&quot;,
+        // `route` 接收的是 `MethodRouter`。`any_service` 匹配所有方法；
+        // 用 `get_service` / `post_service` / ... 可以只匹配特定方法。
+        any_service(service_fn(|_: Request| async {
+            let res = Response::new(Body::from(&quot;Hi from `/`&quot;));
+            Ok::&lt;_, Infallible&gt;(res)
+        })),
+    )
+    .route_service(
+        &quot;/foo&quot;,
+        // `route_service` 接收任意 `Service&lt;Request&gt;`，响应实现 `IntoResponse` 即可。
+        service_fn(|req: Request| async move {
+            let body = Body::from(format!(&quot;Hi from `{} /foo`&quot;, req.method()));
+            let res = Response::new(body);
+            Ok::&lt;_, Infallible&gt;(res)
+        }),
+    )
+    .route_service(
+        // tower-http 提供的服务用法完全一样
+        &quot;/static/Cargo.toml&quot;,
+        ServeFile::new(&quot;Cargo.toml&quot;),
+    );</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">两个坑</div><div class="callout-body"><ol><li>这样路由到任意服务会涉及<strong>背压（backpressure）</strong>问题，详见<a href="middleware.html#sec-13">中间件一章的说明</a>。</li><li>如果传给 <code>route_service</code> 的是另一个 <code>Router</code>，会 panic——嵌套路由请用 <code>Router::nest</code>。</li></ol></div></div>
+<h2 id="sec-9"><span class="h-text">嵌套路由：nest</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h2>
+<p><code>Router::nest(prefix, router)</code> 把一个路由器挂到某个路径前缀下，方便把应用拆成小块再组合：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::{get, post},
+    Router,
+};
+
+let user_routes = Router::new().route(&quot;/{id}&quot;, get(|| async {}));
+
+let team_routes = Router::new().route(&quot;/&quot;, post(|| async {}));
+
+let api_routes = Router::new()
+    .nest(&quot;/users&quot;, user_routes)
+    .nest(&quot;/teams&quot;, team_routes);
+
+let app = Router::new().nest(&quot;/api&quot;, api_routes);
+
+// 这个应用现在能接受：
+// - GET /api/users/{id}
+// - POST /api/teams</code></pre></figure>
+<h3 id="sec-10"><span class="h-text">URI 会被改写</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h3>
+<p>被嵌套的路由<strong>看不到原始请求 URI</strong>，看到的是剥掉匹配前缀之后的 URI。这是为了让静态文件服务之类的功能正常工作。如果确实需要原始 URI，用 <code>OriginalUri</code> 提取器。</p>
+<h3 id="sec-11"><span class="h-text">外层路由的捕获也会被带上</span><a class="anchor" href="#sec-11" aria-label="本节链接">#</a></h3>
+<p>当 <code>nest</code> 与动态路由一起使用时要注意：<code>Path</code> 提取器也会捕获外层路由中的参数：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::Path,
+    routing::get,
+    Router,
+};
+use std::collections::HashMap;
+
+async fn users_get(Path(params): Path&lt;HashMap&lt;String, String&gt;&gt;) {
+    // 尽管 users_api 只显式抓了 `id`，但 `version` 和 `id` 都被捕获了
+    let version = params.get(&quot;version&quot;);
+    let id = params.get(&quot;id&quot;);
+}
+
+let users_api = Router::new().route(&quot;/users/{id}&quot;, get(users_get));
+
+let app = Router::new().nest(&quot;/{version}/api&quot;, users_api);</code></pre></figure>
+<p>如果只想要内层路由器捕获的参数，用 <code>InnerPath</code> 提取器。</p>
+<h3 id="sec-12"><span class="h-text">与通配符路由的区别</span><a class="anchor" href="#sec-12" aria-label="本节链接">#</a></h3>
+<p>嵌套路由和通配符路由很像，区别在于：通配符路由仍然看到完整 URI，而嵌套路由的前缀会被剥掉：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{routing::get, http::Uri, Router};
+
+let nested_router = Router::new()
+    .route(&quot;/&quot;, get(|uri: Uri| async {
+        // `uri` 里不会包含 `/bar`
+    }));
+
+let app = Router::new()
+    .route(&quot;/foo/{*rest}&quot;, get(|uri: Uri| async {
+        // `uri` 里会包含 `/foo`
+    }))
+    .nest(&quot;/bar&quot;, nested_router);</code></pre></figure>
+<p>另外，通配符路由 <code>/foo/{*rest}</code> 不匹配 <code>/foo</code> 或 <code>/foo/</code>，而挂在 <code>/foo</code> 上的嵌套路由器两者都能匹配（走已配置的处理器或 fallback）。</p>
+<div class="callout callout-note"><div class="callout-title"><code>/foo</code> 与 <code>/foo/</code></div><div class="callout-body"><p>在 <code>/foo</code> 处嵌套时，<code>/foo</code> 和 <code>/foo/</code> 是两条不同的路由，可以配置成不同行为。未做额外配置时，根路由会被注册，带斜杠的路径交给 fallback 处理。</p></div></div>
+<h3 id="sec-13"><span class="h-text">嵌套路由器的 fallback 继承</span><a class="anchor" href="#sec-13" aria-label="本节链接">#</a></h3>
+<p>如果内层路由器没有自己的 fallback，它会<strong>继承外层路由器的 fallback</strong>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{routing::get, http::StatusCode, handler::Handler, Router};
+
+async fn fallback() -&gt; (StatusCode, &amp;&#x27;static str) {
+    (StatusCode::NOT_FOUND, &quot;Not Found&quot;)
+}
+
+let api_routes = Router::new().route(&quot;/users&quot;, get(|| async {}));
+
+let app = Router::new()
+    .nest(&quot;/api&quot;, api_routes)
+    .fallback(fallback);</code></pre></figure>
+<p>请求 <code>GET /api/not-found</code> 会进入 <code>api_routes</code>，但那里没有匹配的路由、也没有自己的 fallback，于是调用外层路由器的 <code>fallback</code>。</p>
+<p>如果内层路由器有自己的 fallback，外层的 fallback 就不会被继承：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    http::StatusCode,
+    handler::Handler,
+    Json,
+    Router,
+};
+
+async fn fallback() -&gt; (StatusCode, &amp;&#x27;static str) {
+    (StatusCode::NOT_FOUND, &quot;Not Found&quot;)
+}
+
+async fn api_fallback() -&gt; (StatusCode, Json&lt;serde_json::Value&gt;) {
+    (
+        StatusCode::NOT_FOUND,
+        Json(serde_json::json!({ &quot;status&quot;: &quot;Not Found&quot; })),
+    )
+}
+
+let api_routes = Router::new()
+    .route(&quot;/users&quot;, get(|| async {}))
+    .fallback(api_fallback);
+
+let app = Router::new()
+    .nest(&quot;/api&quot;, api_routes)
+    .fallback(fallback);</code></pre></figure>
+<p>此时 <code>GET /api/not-found</code> 会走到 <code>api_fallback</code>。</p>
+<h3 id="sec-14"><span class="h-text">带状态的嵌套</span><a class="anchor" href="#sec-14" aria-label="本节链接">#</a></h3>
+<p>用 <code>nest</code> 组合两个 <code>Router</code> 时，它们必须是<strong>相同的状态类型</strong>。如果状态类型不同，可以先用 <code>Router::with_state</code> 给内层路由器提供状态，让类型对齐：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    routing::get,
+    extract::State,
+};
+
+#[derive(Clone)]
+struct InnerState {}
+
+#[derive(Clone)]
+struct OuterState {}
+
+async fn inner_handler(state: State&lt;InnerState&gt;) {}
+
+let inner_router = Router::new()
+    .route(&quot;/bar&quot;, get(inner_handler))
+    .with_state(InnerState {});
+
+async fn outer_handler(state: State&lt;OuterState&gt;) {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(outer_handler))
+    .nest(&quot;/foo&quot;, inner_router)
+    .with_state(OuterState {});</code></pre></figure>
+<p>注意：内层路由器仍会继承外层的 fallback（如果它自己没有 fallback）。</p>
+<h3 id="sec-15"><span class="h-text">nest 的 panic 条件</span><a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h3>
+<ul><li>路由与已有路由重叠；</li><li><code>path</code> 中含有通配符 <code>*</code>；</li><li><code>path</code> 不以 <code>/</code> 开头（包括空路径）；</li><li><code>path</code> 以 <code>/</code> 结尾。</li></ul>
+<h2 id="sec-16"><span class="h-text">合并路由：merge</span><a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h2>
+<p><code>Router::merge(other)</code> 把另一个路由器的<strong>路径和 fallback</strong> 合并进来：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    Router,
+};
+
+let user_routes = Router::new()
+    .route(&quot;/users&quot;, get(users_list))
+    .route(&quot;/users/{id}&quot;, get(users_show));
+
+let team_routes = Router::new()
+    .route(&quot;/teams&quot;, get(teams_list));
+
+// 合并成一个路由
+let app = Router::new()
+    .merge(user_routes)
+    .merge(team_routes);
+
+// 也可以写成 `user_routes.merge(team_routes)`
+
+// 现在应用能接受：
+// - GET /users
+// - GET /users/{id}
+// - GET /teams
+
+async fn users_list() {}
+async fn users_show() {}
+async fn teams_list() {}</code></pre></figure>
+<h3 id="sec-17"><span class="h-text">带状态的合并</span><a class="anchor" href="#sec-17" aria-label="本节链接">#</a></h3>
+<p>与 <code>nest</code> 一样，被合并的两个路由器必须状态类型相同；不同时可以用 <code>with_state</code> 先统一：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    routing::get,
+    extract::State,
+};
+
+#[derive(Clone)]
+struct InnerState {}
+
+#[derive(Clone)]
+struct OuterState {}
+
+async fn inner_handler(state: State&lt;InnerState&gt;) {}
+
+let inner_router = Router::new()
+    .route(&quot;/bar&quot;, get(inner_handler))
+    .with_state(InnerState {});
+
+async fn outer_handler(state: State&lt;OuterState&gt;) {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(outer_handler))
+    .merge(inner_router)
+    .with_state(OuterState {});</code></pre></figure>
+<h3 id="sec-18"><span class="h-text">合并 fallback</span><a class="anchor" href="#sec-18" aria-label="本节链接">#</a></h3>
+<p>合并时 fallback 也会合并，但<strong>两个路由器中最多只能有一个带 fallback</strong>。如果两个都有，<code>merge</code> 会 panic——因为 <code>Router</code> 只允许一个 fallback。</p>
+<h2 id="sec-19"><span class="h-text">回退路由：fallback</span><a class="anchor" href="#sec-19" aria-label="本节链接">#</a></h2>
+<p><code>Router::fallback(handler)</code> 添加一个兜底处理器：当没有任何路由匹配请求时调用它。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    routing::get,
+    handler::Handler,
+    response::IntoResponse,
+    http::{StatusCode, Uri},
+};
+
+let app = Router::new()
+    .route(&quot;/foo&quot;, get(|| async { /* ... */ }))
+    .fallback(fallback);
+
+async fn fallback(uri: Uri) -&gt; (StatusCode, String) {
+    (StatusCode::NOT_FOUND, format!(&quot;No route for {uri}&quot;))
+}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">fallback 只在「完全没匹配到任何路由」时触发</div><div class="callout-body"><ul><li>如果请求匹配到了某个处理器，但处理器自己返回了 404，<strong>不会</strong>调用 fallback。</li><li>这条规则同样适用于 <code>MethodRouter</code>：路径匹配上了，但方法没有对应的处理器（例如只注册了 <code>get</code>，来了 <code>POST</code>），也不会调用 <code>Router</code> 的 fallback——这种情况该用 <code>MethodRouter::fallback</code>。</li></ul></div></div>
+<h3 id="sec-20"><span class="h-text">没有任何其他路由时</span><a class="anchor" href="#sec-20" aria-label="本节链接">#</a></h3>
+<p>如果应用不需要其他路由、只想让<strong>所有请求</strong>都交给同一个处理器，用 <code>Router::new().fallback(handler)</code> 并不是最优写法：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::Router;
+
+async fn handler() {}
+
+let app = Router::new().fallback(handler);</code></pre></figure>
+<p>更好的方式是直接把这个处理器当作服务运行——省掉了路由匹配的开销：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::handler::HandlerWithoutStateExt;
+
+async fn handler() {}
+
+let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+axum::serve(listener, handler.into_make_service()).await.unwrap();</code></pre></figure>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="index.html"><span class="pager-dir">← 上一章</span><span class="pager-title">01 · 首页与总览</span></a><a class="pager-card next" href="handler.html"><span class="pager-dir">下一章 →</span><span class="pager-title">03 · 处理器</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

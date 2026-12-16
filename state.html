@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>共享状态 · axum 中文学习站</title>
+<meta name="description" content="把数据库连接池、配置等状态共享给处理器：State 提取器、子状态、request extensions、闭包捕获与 task-local 变量。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html" class="active" aria-current="page"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">共享状态</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/extract/struct.State.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 08 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>共享状态</h1>
+        <p class="page-en">State · FromRef · Router&lt;S&gt;</p>
+        <p class="lede">把数据库连接池、配置等状态共享给处理器：State 提取器、子状态、request extensions、闭包捕获与 task-local 变量。</p>
+<p>数据库连接池、配置、第三方服务客户端等状态，常常需要在多个处理器之间共享。axum 里最常见的做法有四种，<strong>首选 <code>State</code> 提取器</strong>。</p>
+<h2 id="sec-1"><span class="h-text">四种方式一览</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>方式</th><th>类型安全</th><th>灵活性</th><th>主要缺点</th></tr></thead><tbody><tr><td><code>State</code> 提取器</td><td>好（编译期检查）</td><td>一般</td><td>需要 <code>with_state</code> 统一状态类型</td></tr><tr><td>request extensions（<code>Extension</code>）</td><td>弱（运行期查找）</td><td>好</td><td>类型不存在时运行时报 500</td></tr><tr><td>闭包捕获</td><td>好</td><td>好</td><td>写法最啰嗦</td></tr><tr><td>task-local 变量</td><td>弱</td><td>最好</td><td>依赖执行器支持；能共享到 <code>IntoResponse</code></td></tr></tbody></table></div>
+<h2 id="sec-2"><span class="h-text">用 <code>State</code> 提取器（推荐）</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::State,
+    routing::get,
+    Router,
+};
+use std::sync::Arc;
+
+struct AppState {
+    // 可以放配置、数据库连接池，或者任何需要共享的状态
+}
+
+let shared_state = Arc::new(AppState { /* ... */ });
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .with_state(shared_state);
+
+async fn handler(
+    State(state): State&lt;Arc&lt;AppState&gt;&gt;,
+) {
+    // 使用 `state`……
+}</code></pre></figure>
+<div class="callout callout-note"><div class="callout-title">为什么常用 <code>Arc</code></div><div class="callout-body"><p>状态在<strong>每个请求</strong>到来时都会被 <code>clone</code> 一次。把状态包进 <code>Arc</code> 能让克隆变得很便宜（只增加引用计数）。如果结构体的每个字段本身克隆就很便宜（比如每个字段都是 <code>Arc</code> 或 <code>Copy</code> 类型），也可以直接给结构体加 <code>#[derive(Clone)]</code>，不用 <code>Arc</code>。</p></div></div>
+<p><code>State</code> 是一个提取器，所以和其他提取器一样：<strong>必须放在消耗请求体的提取器之前</strong>（见<a href="extract.html#sec-4">提取器的顺序</a>）。</p>
+<p>另外，<code>State</code> 是<strong>全局的</strong>——同一个路由器收到的每个请求看到的是同一份状态。如果你要访问的是“从请求派生出来的数据”（比如当前登录用户），应该用 <code>Extension</code> 而不是 <code>State</code>。</p>
+<h3 id="sec-3"><span class="h-text">子状态与 <code>FromRef</code></span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h3>
+<p><code>State</code> 一次只能提取一种状态类型，但可以用 <code>FromRef</code> 提取「子状态」——让只关心一部分状态的处理器只拿到它需要的那一部分：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::get, extract::{State, FromRef}};
+
+// 应用状态
+#[derive(Clone)]
+struct AppState {
+    // 里面包含 API 专属的状态
+    api_state: ApiState,
+}
+
+// API 专属状态
+#[derive(Clone)]
+struct ApiState {}
+
+// 支持把 `&amp;AppState` 转换成 `ApiState`
+impl FromRef&lt;AppState&gt; for ApiState {
+    fn from_ref(app_state: &amp;AppState) -&gt; ApiState {
+        app_state.api_state.clone()
+    }
+}
+
+let state = AppState {
+    api_state: ApiState {},
+};
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .route(&quot;/api/users&quot;, get(api_users))
+    .with_state(state);
+
+async fn api_users(
+    // 只拿 API 专属状态
+    State(api_state): State&lt;ApiState&gt;,
+) {
+}
+
+async fn handler(
+    // 仍然可以拿到顶层状态
+    State(state): State&lt;AppState&gt;,
+) {
+}</code></pre></figure>
+<p>嫌手写麻烦时，可以开启 <code>macros</code> feature 后用 <code>#[derive(FromRef)]</code> 自动生成实现：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">#[derive(Clone, axum::extract::FromRef)]
+struct AppState {
+    api_state: ApiState,
+}</code></pre></figure>
+<h3 id="sec-4"><span class="h-text"><code>Router&lt;S&gt;</code> 类型参数是什么意思</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h3>
+<p>你可能会在类型签名里看到 <code>Router&lt;S&gt;</code>。它的含义是：<strong>这个路由器还缺一个类型为 <code>S</code> 的状态，才能处理请求</strong>。</p>
+<ul><li><code>Router::new()</code> 默认返回 <code>Router&lt;()&gt;</code>；但一旦你用到了 <code>State&lt;AppState&gt;</code>，类型推断会把它变成 <code>Router&lt;AppState&gt;</code>。</li><li>调用 <code>.with_state(s)</code> 把状态 <code>s</code> 提供进去，通常会得到 <code>Router&lt;()&gt;</code>。</li><li><strong>只有 <code>Router&lt;()&gt;</code> 才能传给 <code>axum::serve</code></strong>——不能带着“缺失的状态”去跑服务。</li></ul>
+<p>换句话说，<code>Router&lt;S&gt;</code> 里的类型参数不是“我拥有的状态”，而是“我<strong>还缺</strong>的状态”。这也是为什么在组合带不同状态的路由器时，需要先用 <code>with_state</code> 对齐类型（见<a href="routing.html">路由：带状态的嵌套</a>）。</p>
+<h3 id="sec-5"><span class="h-text">共享可变状态</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h3>
+<p>状态本身是不可变地共享的；如果要修改，可以配合 <code>Arc&lt;Mutex&lt;_&gt;&gt;</code>、<code>Arc&lt;RwLock&lt;_&gt;&gt;</code> 或原子类型：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{Router, routing::get, extract::State};
+use std::sync::{Arc, Mutex};
+
+#[derive(Clone)]
+struct AppState {
+    data: Arc&lt;Mutex&lt;String&gt;&gt;,
+}
+
+async fn handler(State(state): State&lt;AppState&gt;) {
+    {
+        let mut data = state.data.lock().expect(&quot;mutex was poisoned&quot;);
+        *data = &quot;updated foo&quot;.to_owned();
+    }
+
+    // ...
+}
+
+let state = AppState {
+    data: Arc::new(Mutex::new(&quot;foo&quot;.to_owned())),
+};
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .with_state(state);</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">不要在持有 <code>std::sync::MutexGuard</code> 时跨 <code>.await</code></div><div class="callout-body"><p><code>MutexGuard</code> 不是 <code>Send</code>，跨 <code>.await</code> 持有它会让处理器的 Future 变成 <code>!Send</code>，从而编译失败。缩小锁的作用域（像上面那样用 <code>{}</code> 包住），或者改用 <code>tokio::sync::Mutex</code>。</p></div></div>
+<h3 id="sec-6"><span class="h-text">给库作者：让提取器支持 <code>State</code></span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h3>
+<p>如果你在写库，提取器需要访问调用方的状态，推荐这样写：保持 <code>S</code> 泛型，但要求 <code>S</code> 能提供你的库所需的状态类型，让用户去实现 <code>FromRef&lt;UserState&gt; for MyLibraryState</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum_core::extract::{FromRequestParts, FromRef};
+use http::request::Parts;
+use std::convert::Infallible;
+
+// 你的库提供的提取器
+struct MyLibraryExtractor;
+
+impl&lt;S&gt; FromRequestParts&lt;S&gt; for MyLibraryExtractor
+where
+    // 保持 `S` 泛型，但要求它能产生 `MyLibraryState`。
+    // 这意味着用户需要实现 `FromRef&lt;UserState&gt; for MyLibraryState`
+    MyLibraryState: FromRef&lt;S&gt;,
+    S: Send + Sync,
+{
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &amp;mut Parts, state: &amp;S) -&gt; Result&lt;Self, Self::Rejection&gt; {
+        // 从状态引用中拿到 `MyLibraryState`
+        let state = MyLibraryState::from_ref(state);
+
+        // ...
+    }
+}
+
+// 你的库需要的状态
+struct MyLibraryState {
+    // ...
+}</code></pre></figure>
+<div class="callout callout-tip"><div class="callout-title">依赖 <code>axum-core</code></div><div class="callout-body"><p>库作者实现 <code>FromRequest</code>、<code>FromRequestParts</code>、<code>IntoResponse</code> 时，请尽量依赖 <code>axum-core</code> 而不是 <code>axum</code>，它更不容易出现破坏性变更。</p></div></div>
+<h2 id="sec-7"><span class="h-text">用 request extensions</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<p>另一种方式是把状态作为 <code>Extension</code> 层加进去，再用 <code>Extension</code> 提取器取出来：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::Extension,
+    routing::get,
+    Router,
+};
+use std::sync::Arc;
+
+struct AppState {
+    // ...
+}
+
+let shared_state = Arc::new(AppState { /* ... */ });
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(Extension(shared_state));
+
+async fn handler(
+    Extension(state): Extension&lt;Arc&lt;AppState&gt;&gt;,
+) {
+    // ...
+}</code></pre></figure>
+<p><strong>缺点</strong>：如果提取错了类型，或者忘了加这一层，编译期不会报错，而是运行期返回 <code>500 Internal Server Error</code>。所以能用 <code>State</code> 时优先用 <code>State</code>。</p>
+<h2 id="sec-8"><span class="h-text">用闭包捕获</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h2>
+<p>也可以直接把状态捕获进处理器闭包：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Json,
+    extract::{Extension, Path},
+    routing::{get, post},
+    Router,
+};
+use std::sync::Arc;
+use serde::Deserialize;
+
+struct AppState {
+    // ...
+}
+
+let shared_state = Arc::new(AppState { /* ... */ });
+
+let app = Router::new()
+    .route(
+        &quot;/users&quot;,
+        post({
+            let shared_state = Arc::clone(&amp;shared_state);
+            move |body| create_user(body, shared_state)
+        }),
+    )
+    .route(
+        &quot;/users/{id}&quot;,
+        get({
+            let shared_state = Arc::clone(&amp;shared_state);
+            move |path| get_user(path, shared_state)
+        }),
+    );
+
+async fn get_user(Path(user_id): Path&lt;String&gt;, state: Arc&lt;AppState&gt;) {
+    // ...
+}
+
+async fn create_user(Json(payload): Json&lt;CreateUserPayload&gt;, state: Arc&lt;AppState&gt;) {
+    // ...
+}
+
+#[derive(Deserialize)]
+struct CreateUserPayload {
+    // ...
+}</code></pre></figure>
+<p><strong>缺点</strong>：这是最啰嗦的一种写法。不过它类型安全，而且不需要 <code>with_state</code>。</p>
+<h2 id="sec-9"><span class="h-text">用 task-local 变量</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h2>
+<p>task-local 变量同样可以共享状态，而且它还能在 <code>IntoResponse</code> 实现里访问到（前面三种方式做不到）：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::Request,
+    http::{header, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::get,
+    Router,
+};
+use tokio::task_local;
+
+#[derive(Clone)]
+struct CurrentUser {
+    name: String,
+}
+task_local! {
+    pub static USER: CurrentUser;
+}
+
+async fn auth(req: Request, next: Next) -&gt; Result&lt;Response, StatusCode&gt; {
+    let auth_header = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|header| header.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if let Some(current_user) = authorize_current_user(auth_header).await {
+        // 状态在这里（中间件里）设置
+        Ok(USER.scope(current_user, next.run(req)).await)
+    } else {
+        Err(StatusCode::UNAUTHORIZED)
+    }
+}
+
+async fn authorize_current_user(auth_token: &amp;str) -&gt; Option&lt;CurrentUser&gt; {
+    Some(CurrentUser {
+        name: auth_token.to_string(),
+    })
+}
+
+struct UserResponse;
+
+impl IntoResponse for UserResponse {
+    fn into_response(self) -&gt; Response {
+        // 在 `IntoResponse` 实现里访问状态
+        let current_user = USER.with(|u| u.clone());
+        (StatusCode::OK, current_user.name).into_response()
+    }
+}
+
+async fn handler() -&gt; UserResponse {
+    UserResponse
+}
+
+let app: Router = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .route_layer(middleware::from_fn(auth));</code></pre></figure>
+<p><strong>缺点</strong>：只适用于支持 task-local 变量的异步执行器。上面用的是 tokio 的 <code>task_local!</code> 宏；smol 目前还没有等价功能。此外它是运行期查找，类型安全不如 <code>State</code>。</p>
+<h2 id="sec-10"><span class="h-text">在中间件里访问状态</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h2>
+<ul><li>用 <code>middleware::from_fn_with_state(state, f)</code> 给 <code>from_fn</code> 中间件传状态，最后记得 <code>.with_state(state)</code>。</li><li>自定义 <code>tower::Layer</code> 时，把状态字段放进 <code>Layer</code> 和它产生的 <code>Service</code> 里。</li><li>中间件想把数据交给处理器（如当前用户），用 request extensions：<code>req.extensions_mut().insert(...)</code> 配合处理器的 <code>Extension&lt;T&gt;</code> 提取器。</li></ul>
+<p>完整代码示例见<a href="middleware.html">中间件：在中间件中访问状态</a>。</p>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="middleware.html"><span class="pager-dir">← 上一章</span><span class="pager-title">07 · 中间件</span></a><a class="pager-card next" href="serve.html"><span class="pager-dir">下一章 →</span><span class="pager-title">09 · 启动服务</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

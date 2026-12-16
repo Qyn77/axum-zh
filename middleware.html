@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中间件 · axum 中文学习站</title>
+<meta name="description" content="axum 不自造中间件体系，而是直接复用 tower：从最简单的 from_fn 到完整的 tower::Service 实现。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html" class="active" aria-current="page"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">中间件</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/middleware/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 07 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>中间件</h1>
+        <p class="page-en">axum::middleware · tower</p>
+        <p class="lede">axum 不自造中间件体系，而是直接复用 tower：从最简单的 from_fn 到完整的 tower::Service 实现。</p>
+<p>axum 在中间件方面很特别：它<strong>没有自己专属的中间件系统</strong>，而是直接集成 <code>tower</code>。这意味着 <code>tower</code> 和 <code>tower-http</code> 生态里的中间件都能直接在 axum 中使用。</p>
+<p>不完整理解 tower 也能写 axum 中间件，但建议至少了解 tower 的基本概念（推荐读一读 tower 的官方指南，以及 <code>tower::ServiceBuilder</code> 的文档）。</p>
+<h2 id="sec-1"><span class="h-text">中间件可以加在哪里</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p>axum 允许你把中间件加到几乎所有层级：</p>
+<ul><li>整个路由器：<code>Router::layer</code> 和 <code>Router::route_layer</code>；</li><li>方法路由器：<code>MethodRouter::layer</code> 和 <code>MethodRouter::route_layer</code>；</li><li>单个处理器：<code>Handler::layer</code>。</li></ul>
+<div class="callout callout-note"><div class="callout-title"><code>layer</code> 与 <code>route_layer</code> 的区别</div><div class="callout-body"><ul><li><code>.layer(...)</code> 会包住路由器，包括<strong>未匹配到路由的请求</strong>（比如 404、405）。</li><li><code>.route_layer(...)</code> 只对<strong>已经匹配到路由的请求</strong>生效。常见用途是鉴权：未匹配的路径没必要先跑鉴权。</li></ul></div></div>
+<h2 id="sec-2"><span class="h-text">一次应用多个中间件</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<p>推荐用 <code>tower::ServiceBuilder</code> 一次应用多个中间件，而不是反复调用 <code>.layer(...)</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    Extension,
+    Router,
+};
+use tower_http::{trace::TraceLayer};
+use tower::ServiceBuilder;
+
+async fn handler() {}
+
+#[derive(Clone)]
+struct State {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(
+        ServiceBuilder::new()
+            .layer(TraceLayer::new_for_http())
+            .layer(Extension(State {}))
+    );</code></pre></figure>
+<h2 id="sec-3"><span class="h-text">常用中间件</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>tower-http 里现成可用的中间件很多，例如：</p>
+<ul><li><code>TraceLayer</code>：高层 tracing / 日志；</li><li><code>CorsLayer</code>：处理 CORS；</li><li><code>CompressionLayer</code>：自动压缩响应；</li><li><code>RequestIdLayer</code> 与 <code>PropagateRequestIdLayer</code>：生成并透传请求 ID；</li><li><code>TimeoutLayer</code>：请求超时。</li></ul>
+<h2 id="sec-4"><span class="h-text">执行顺序</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p>用 <code>Router::layer</code> 添加中间件时，<strong>之前已经添加的路由</strong>都会被这个中间件包起来。一般来说，这会导致中间件<strong>从下往上</strong>执行。</p>
+<p>例如：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{routing::get, Router};
+
+async fn handler() {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(layer_one)
+    .layer(layer_two)
+    .layer(layer_three);</code></pre></figure>
+<p>可以把中间件想象成洋葱：每一层新加的中间件都包在之前所有层的外面：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">        请求
+           |
+           v
++----- layer_three -----+
+| +---- layer_two ----+ |
+| | +-- layer_one --+ | |
+| | |               | | |
+| | |    handler    | | |
+| | |               | | |
+| | +-- layer_one --+ | |
+| +---- layer_two ----+ |
++----- layer_three -----+
+           |
+           v
+        响应</code></pre></figure>
+<p>具体流程是：</p>
+<ol><li><code>layer_three</code> 最先收到请求；</li><li>它做完自己的事，把请求交给 <code>layer_two</code>；</li><li><code>layer_two</code> 交给 <code>layer_one</code>；</li><li><code>layer_one</code> 交给 <code>handler</code>，处理器生成响应；</li><li>响应回到 <code>layer_one</code>；</li><li>再到 <code>layer_two</code>；</li><li>最后经过 <code>layer_three</code> 返回给客户端。</li></ol>
+<p>实际情况会稍微复杂一点：任何中间件都可以<strong>提前返回</strong>，不再调用下一层（比如鉴权失败时），但“洋葱”是个很好用的心智模型。</p>
+<h3 id="sec-5"><span class="h-text">用 ServiceBuilder 时顺序相反</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h3>
+<p>前面推荐用 <code>ServiceBuilder</code> 一次加多个中间件，但这会影响顺序：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use tower::ServiceBuilder;
+use axum::{routing::get, Router};
+
+async fn handler() {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(
+        ServiceBuilder::new()
+            .layer(layer_one)
+            .layer(layer_two)
+            .layer(layer_three),
+    );</code></pre></figure>
+<p><code>ServiceBuilder</code> 会把所有层组合成一个，并按<strong>从上到下</strong>的顺序执行：<code>layer_one</code> 最先收到请求，然后 <code>layer_two</code>、<code>layer_three</code>、<code>handler</code>；响应再依次经过 <code>layer_three</code>、<code>layer_two</code>、<code>layer_one</code> 返回。</p>
+<p>从上到下的顺序通常更容易理解和记忆，这也是推荐 <code>ServiceBuilder</code> 的原因之一。</p>
+<h2 id="sec-6"><span class="h-text">编写中间件</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p>axum 提供多种写中间件的方式，抽象层级和优缺点各不相同，按需求选择。</p>
+<h3 id="sec-7"><span class="h-text">方式一：<code>axum::middleware::from_fn</code></span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h3>
+<p>适合以下情况：</p>
+<ul><li>你不熟悉手写 Future，更想用熟悉的 <code>async</code>/<code>await</code> 语法；</li><li>你不打算把中间件发布成 crate 供他人使用（这种写法只兼容 axum）。</li></ul>
+<p><code>from_fn</code> 对函数有 5 条要求：</p>
+<ol><li>必须是 <code>async fn</code>；</li><li>可以有零个或多个 <code>FromRequestParts</code> 提取器参数；</li><li>必须有且只有一个 <code>FromRequest</code> 提取器，且位于<strong>倒数第二个</strong>参数；</li><li>最后一个参数必须是 <code>Next</code>；</li><li>返回值必须实现 <code>IntoResponse</code>。</li></ol>
+<p>最简单的例子：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    http,
+    routing::get,
+    response::Response,
+    middleware::{self, Next},
+    extract::Request,
+};
+
+async fn my_middleware(
+    request: Request,
+    next: Next,
+) -&gt; Response {
+    // 在调用后续处理前对 `request` 做点什么……
+
+    let response = next.run(request).await;
+
+    // 调用之后对 `response` 做点什么……
+
+    response
+}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async { /* ... */ }))
+    .layer(middleware::from_fn(my_middleware));</code></pre></figure>
+<p>在中间件里也可以运行提取器：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    extract::Request,
+    http::{StatusCode, HeaderMap},
+    middleware::{self, Next},
+    response::Response,
+    routing::get,
+};
+
+async fn auth(
+    // 运行 `HeaderMap` 提取器
+    headers: HeaderMap,
+    // 还可以加更多提取器，但最后一个提取器必须实现 `FromRequest`，
+    // 而 `Request` 正好实现了它
+    request: Request,
+    next: Next,
+) -&gt; Result&lt;Response, StatusCode&gt; {
+    match get_token(&amp;headers) {
+        Some(token) if token_is_valid(token) =&gt; {
+            let response = next.run(request).await;
+            Ok(response)
+        }
+        _ =&gt; {
+            Err(StatusCode::UNAUTHORIZED)
+        }
+    }
+}
+
+fn get_token(headers: &amp;HeaderMap) -&gt; Option&lt;&amp;str&gt; {
+    // ...
+    None
+}
+
+fn token_is_valid(token: &amp;str) -&gt; bool {
+    // ...
+    false
+}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async { /* ... */ }))
+    .route_layer(middleware::from_fn(auth));</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title"><code>from_fn</code> 不支持提取 <code>State</code></div><div class="callout-body"><p><code>from_fn</code> 的函数参数里不能直接用 <code>State</code> 提取器。需要状态时请用 <code>from_fn_with_state</code>（见下文“中间件中访问状态”）。</p></div></div>
+<h3 id="sec-8"><span class="h-text">方式二：<code>axum::middleware::from_extractor</code></span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h3>
+<p>适合以下情况：</p>
+<ul><li>你有一个类型，有时想把它当提取器用，有时想把它当中间件用。如果只需要当中间件，优先用 <code>from_fn</code>。</li></ul>
+<h3 id="sec-9"><span class="h-text">方式三：tower 的组合子</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h3>
+<p>tower 提供了一些工具组合子，可以对请求或响应做简单修改，最常用的有：</p>
+<ul><li><code>ServiceBuilder::map_request</code></li><li><code>ServiceBuilder::map_response</code></li><li><code>ServiceBuilder::then</code></li><li><code>ServiceBuilder::and_then</code></li></ul>
+<p>适合以下情况：</p>
+<ul><li>只想做一个很小的、临时的操作，比如加一个响应头；</li><li>不打算把中间件发布成 crate 给别人用。</li></ul>
+<h3 id="sec-10"><span class="h-text">方式四：<code>tower::Service</code> + <code>Pin&lt;Box&lt;dyn Future&gt;&gt;</code></span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h3>
+<p>想要最大控制力、又不想手写 Future 状态机时，可以实现 <code>tower::Service</code>，把 Future 装进 <code>BoxFuture</code>。适合以下情况：</p>
+<ul><li>中间件需要可配置（比如在 <code>Layer</code> 上提供 builder 方法，类似 <code>TraceLayer</code>）；</li><li>打算把中间件发布成 crate 给别人用；</li><li>你不熟悉手写 Future。</li></ul>
+<p>一个不错的模板：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    response::Response,
+    body::Body,
+    extract::Request,
+};
+use futures_core::future::BoxFuture;
+use tower::{Service, Layer};
+use std::task::{Context, Poll};
+
+#[derive(Clone)]
+struct MyLayer;
+
+impl&lt;S&gt; Layer&lt;S&gt; for MyLayer {
+    type Service = MyMiddleware&lt;S&gt;;
+
+    fn layer(&amp;self, inner: S) -&gt; Self::Service {
+        MyMiddleware { inner }
+    }
+}
+
+#[derive(Clone)]
+struct MyMiddleware&lt;S&gt; {
+    inner: S,
+}
+
+impl&lt;S&gt; Service&lt;Request&gt; for MyMiddleware&lt;S&gt;
+where
+    S: Service&lt;Request, Response = Response&gt; + Send + &#x27;static,
+    S::Future: Send + &#x27;static,
+{
+    type Response = S::Response;
+    type Error = S::Error;
+    // `BoxFuture` 是 `Pin&lt;Box&lt;dyn Future + Send + &#x27;a&gt;&gt;` 的类型别名
+    type Future = BoxFuture&lt;&#x27;static, Result&lt;Self::Response, Self::Error&gt;&gt;;
+
+    fn poll_ready(&amp;mut self, cx: &amp;mut Context&lt;&#x27;_&gt;) -&gt; Poll&lt;Result&lt;(), Self::Error&gt;&gt; {
+        self.inner.poll_ready(cx)
+    }
+
+    fn call(&amp;mut self, request: Request) -&gt; Self::Future {
+        let future = self.inner.call(request);
+        Box::pin(async move {
+            let response: Response = future.await?;
+            Ok(response)
+        })
+    }
+}</code></pre></figure>
+<div class="callout callout-note"><div class="callout-title">关于错误类型</div><div class="callout-body"><p>把 <code>type Error</code> 定义为 <code>S::Error</code> 意味着你的中间件通常<strong>不产生错误</strong>。原则是：尽量返回一个响应，而不是用自定义错误类型中途退出。如果中间件内部调用的第三方库返回了特定错误类型，尽量把它转换成合理的响应，然后返回 <code>Ok(response)</code>。</p>
+<p>如果你确实要自定义错误类型（比如 <code>type Error = BoxError</code> 或任何不是 <code>Infallible</code> 的类型），就必须配合 <code>HandleErrorLayer</code>，在那一层把错误转成响应：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">ServiceBuilder::new()
+    .layer(HandleErrorLayer::new(|_: BoxError| async {
+        // axum 要求错误类型是 Infallible，
+        // 所以自定义错误必须在这里处理掉
+        StatusCode::BAD_REQUEST
+    }))
+    .layer(
+        // &lt;你真正会返回错误的那个 layer&gt;
+    );</code></pre></figure></div></div>
+<h3 id="sec-11"><span class="h-text">方式五：<code>tower::Service</code> + 手写 Future</span><a class="anchor" href="#sec-11" aria-label="本节链接">#</a></h3>
+<p>如果你熟悉手写 Future（或者想学习），并且需要极致性能，可以不装箱 Future，直接实现 <code>tower::Service</code>。适合以下情况：</p>
+<ul><li>希望中间件开销尽可能低；</li><li>中间件需要可配置；</li><li>打算发布成 crate（比如贡献给 tower-http）；</li><li>熟悉手写 Future，或想学习异步 Rust 的底层原理。</li></ul>
+<p>学习路径推荐 tower 的指南 "Building a middleware from scratch"。</p>
+<h2 id="sec-12"><span class="h-text">中间件的错误处理</span><a class="anchor" href="#sec-12" aria-label="本节链接">#</a></h2>
+<p>axum 的错误处理模型要求处理器总是返回响应，但中间件是引入错误的常见来源。如果 hyper 收到错误，连接会被关闭且不发响应。因此 axum 要求这些错误被妥善处理：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    error_handling::HandleErrorLayer,
+    http::StatusCode,
+    BoxError,
+    Router,
+};
+use tower::{ServiceBuilder, timeout::TimeoutLayer};
+use std::time::Duration;
+
+async fn handler() {}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(
+        ServiceBuilder::new()
+            // 这个中间件要放在 `TimeoutLayer` 上面，
+            // 因为它负责接收 `TimeoutLayer` 返回的错误
+            .layer(HandleErrorLayer::new(|_: BoxError| async {
+                StatusCode::REQUEST_TIMEOUT
+            }))
+            .layer(TimeoutLayer::new(Duration::from_secs(10)))
+    );</code></pre></figure>
+<p>更详细的错误处理模型见<a href="error-handling.html">错误处理</a>一章。</p>
+<h2 id="sec-13"><span class="h-text">路由到服务与背压</span><a class="anchor" href="#sec-13" aria-label="本节链接">#</a></h2>
+<p>一般来说，“在多个服务之间路由”和“背压（backpressure）”不太容易兼得。理想情况下，你应该在调用服务之前确认它已经准备好接收请求；但要知道该调用哪个服务，又必须先看到请求……这是一个鸡生蛋的问题。</p>
+<p>常见做法有两种：</p>
+<ol><li>只有所有目标服务都就绪时，才认为路由器本身就绪（例如 <code>tower::steer::Steer</code>）。</li><li>始终认为所有服务都已就绪（<code>poll_ready</code> 总是返回 <code>Poll::Ready(Ok(()))</code>），然后在 <code>call</code> 返回的响应 Future 里真正等待就绪。</li></ol>
+<p>axum 采用第二种策略，因此它假设应用里所有服务都不关心背压。这带来两个结论：</p>
+<ul><li>不要在 axum 里路由到（或套用）<strong>关心背压</strong>的服务/中间件；至少应该加 <code>load_shed</code>，让请求快速被丢弃而不是越堆越多。</li><li>如果某个服务的 <code>poll_ready</code> 返回了错误，这个错误会在 <code>call</code> 返回的 Future 里出现，而<strong>不是</strong>在 <code>poll_ready</code> 里出现；底层服务也不会被丢弃，会继续用于后续请求。所以“<code>poll_ready</code> 失败就期待自己被丢弃”的服务不要用在 axum 里。</li></ul>
+<p>如果确实需要背压敏感的中间件，可以把它套在<strong>整个应用</strong>外面（因为 <code>Router</code> 本身就是 <code>Service</code>）：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    Router,
+};
+use tower::ServiceBuilder;
+
+async fn handler() { /* ... */ }
+
+let app = Router::new().route(&quot;/&quot;, get(handler));
+
+let app = ServiceBuilder::new()
+    .layer(some_backpressure_sensitive_middleware)
+    .service(app);</code></pre></figure>
+<p>但这样套在整个应用外面时，要自己确保错误仍被正确处理。</p>
+<p>另外，由 <code>async fn</code> 创建的处理器本身不关心背压、总是就绪——所以如果你没用任何 Tower 中间件，上面这些都不用操心。</p>
+<h2 id="sec-14"><span class="h-text">在中间件中访问状态</span><a class="anchor" href="#sec-14" aria-label="本节链接">#</a></h2>
+<p>怎么拿到状态取决于中间件怎么写。</p>
+<h3 id="sec-15"><span class="h-text">在 <code>from_fn</code> 中间件中</span><a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h3>
+<p>用 <code>middleware::from_fn_with_state</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    http::StatusCode,
+    routing::get,
+    response::{IntoResponse, Response},
+    middleware::{self, Next},
+    extract::{Request, State},
+};
+
+#[derive(Clone)]
+struct AppState { /* ... */ }
+
+async fn my_middleware(
+    State(state): State&lt;AppState&gt;,
+    // 可以加更多提取器，但最后一个提取器必须实现 `FromRequest`，`Request` 正好是
+    request: Request,
+    next: Next,
+) -&gt; Response {
+    // 使用 `state` 和 `request`……
+
+    let response = next.run(request).await;
+
+    // 处理 `response`……
+
+    response
+}
+
+let state = AppState { /* ... */ };
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async { /* ... */ }))
+    .route_layer(middleware::from_fn_with_state(state.clone(), my_middleware))
+    .with_state(state);</code></pre></figure>
+<h3 id="sec-16"><span class="h-text">在自定义 <code>tower::Layer</code> 中</span><a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h3>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    routing::get,
+    middleware::{self, Next},
+    response::Response,
+    extract::{State, Request},
+};
+use tower::{Layer, Service};
+use std::task::{Context, Poll};
+
+#[derive(Clone)]
+struct AppState {}
+
+#[derive(Clone)]
+struct MyLayer {
+    state: AppState,
+}
+
+impl&lt;S&gt; Layer&lt;S&gt; for MyLayer {
+    type Service = MyService&lt;S&gt;;
+
+    fn layer(&amp;self, inner: S) -&gt; Self::Service {
+        MyService {
+            inner,
+            state: self.state.clone(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct MyService&lt;S&gt; {
+    inner: S,
+    state: AppState,
+}
+
+impl&lt;S, B&gt; Service&lt;Request&lt;B&gt;&gt; for MyService&lt;S&gt;
+where
+    S: Service&lt;Request&lt;B&gt;&gt;,
+{
+    type Response = S::Response;
+    type Error = S::Error;
+    type Future = S::Future;
+
+    fn poll_ready(&amp;mut self, cx: &amp;mut Context&lt;&#x27;_&gt;) -&gt; Poll&lt;Result&lt;(), Self::Error&gt;&gt; {
+        self.inner.poll_ready(cx)
+    }
+
+    fn call(&amp;mut self, req: Request&lt;B&gt;) -&gt; Self::Future {
+        // 在这里使用 `self.state`。
+        //
+        // 想直接从 `Request` 里运行提取器，可参考 `axum::RequestExt`。
+
+        self.inner.call(req)
+    }
+}
+
+async fn handler(_: State&lt;AppState&gt;) {}
+
+let state = AppState {};
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .layer(MyLayer { state: state.clone() })
+    .with_state(state);</code></pre></figure>
+<h2 id="sec-17"><span class="h-text">从中间件向处理器传递状态</span><a class="anchor" href="#sec-17" aria-label="本节链接">#</a></h2>
+<p>中间件和处理器之间可以用 <strong>request extensions</strong> 传递数据（比如鉴权中间件提取出的当前用户）：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    Router,
+    http::StatusCode,
+    routing::get,
+    response::{IntoResponse, Response},
+    middleware::{self, Next},
+    extract::{Request, Extension},
+};
+
+#[derive(Clone)]
+struct CurrentUser { /* ... */ }
+
+async fn auth(mut req: Request, next: Next) -&gt; Result&lt;Response, StatusCode&gt; {
+    let auth_header = req.headers()
+        .get(http::header::AUTHORIZATION)
+        .and_then(|header| header.to_str().ok());
+
+    let auth_header = if let Some(auth_header) = auth_header {
+        auth_header
+    } else {
+        return Err(StatusCode::UNAUTHORIZED);
+    };
+
+    if let Some(current_user) = authorize_current_user(auth_header).await {
+        // 把当前用户放进 request extension，处理器就能用 Extension 提取它
+        req.extensions_mut().insert(current_user);
+        Ok(next.run(req).await)
+    } else {
+        Err(StatusCode::UNAUTHORIZED)
+    }
+}
+
+async fn authorize_current_user(auth_token: &amp;str) -&gt; Option&lt;CurrentUser&gt; {
+    // ...
+    unimplemented!()
+}
+
+async fn handler(
+    // 提取中间件放进去的当前用户
+    Extension(current_user): Extension&lt;CurrentUser&gt;,
+) {
+    // ...
+}
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(handler))
+    .route_layer(middleware::from_fn(auth));</code></pre></figure>
+<p>响应扩展（response extensions）也可以用，但注意：<strong>request extensions 不会自动搬到 response extensions</strong>，需要的扩展要自己手动搬。</p>
+<div class="callout callout-note"><div class="callout-title">捕获用户时更推荐 task-local 吗？</div><div class="callout-body"><p>也可以，但它只能共享给 <code>IntoResponse</code> 实现，且依赖执行器支持 task-local。教程类的对比见<a href="state.html">共享状态</a>。</p></div></div>
+<h2 id="sec-18"><span class="h-text">在中间件里重写请求 URI</span><a class="anchor" href="#sec-18" aria-label="本节链接">#</a></h2>
+<p>用 <code>Router::layer</code> 添加的中间件<strong>在路由之后运行</strong>——也就是说，等中间件跑起来时，路由匹配已经做完了，所以它不能用来重写请求 URI 以影响路由结果。</p>
+<p>解决办法是把这个中间件套在<strong>整个 <code>Router</code> 外面</strong>（因为 <code>Router</code> 实现了 <code>Service</code>）：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use tower::Layer;
+use axum::{
+    Router,
+    ServiceExt, // 用于 `into_make_service`
+    response::Response,
+    middleware::Next,
+    extract::Request,
+};
+
+fn rewrite_request_uri&lt;B&gt;(req: Request&lt;B&gt;) -&gt; Request&lt;B&gt; {
+    // ...
+    req
+}
+
+// 这可以是任何 `tower::Layer`
+let middleware = tower::util::MapRequestLayer::new(rewrite_request_uri);
+
+let app = Router::new();
+
+// 把 layer 套在整个 `Router` 外面
+// 这样中间件会在 `Router` 收到请求之前运行
+let app_with_middleware = middleware.layer(app);
+
+let listener = tokio::net::TcpListener::bind(&quot;0.0.0.0:3000&quot;).await.unwrap();
+axum::serve(listener, app_with_middleware.into_make_service()).await.unwrap();</code></pre></figure>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="error-handling.html"><span class="pager-dir">← 上一章</span><span class="pager-title">06 · 错误处理</span></a><a class="pager-card next" href="state.html"><span class="pager-dir">下一章 →</span><span class="pager-title">08 · 共享状态</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

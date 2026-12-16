@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSocket · axum 中文学习站</title>
+<meta name="description" content="在 HTTP 握手上建立全双工长连接：升级流程、Message 收发、并发读写、子协议协商，以及一个广播聊天室示例。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html" class="active" aria-current="page"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">WebSocket</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum/latest/axum/extract/ws/index.html" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 11 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>WebSocket</h1>
+        <p class="page-en">axum::extract::ws · WebSocket</p>
+        <p class="lede">在 HTTP 握手上建立全双工长连接：升级流程、Message 收发、并发读写、子协议协商，以及一个广播聊天室示例。</p>
+<p>WebSocket 让浏览器和服务器之间建立一条<strong>全双工</strong>的长连接：握手完成后，双方都可以随时主动发消息。axum 在 <code>axum::extract::ws</code> 模块里提供了完整的服务端支持，底层基于 <code>tokio-tungstenite</code>。</p>
+<p>这一章讲清楚四件事：怎么把连接升级成 WebSocket、怎么在连接里收发消息、怎么并发地读和写，以及消息类型、关闭码、子协议这些细节。</p>
+<h2 id="sec-1"><span class="h-text">启用 WebSocket 支持</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<p>WebSocket 功能默认关闭，需要打开 <code>ws</code> feature：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dependencies]
+axum = { version = &quot;0.8&quot;, features = [&quot;ws&quot;] }
+tokio = { version = &quot;1&quot;, features = [&quot;full&quot;] }
+futures-util = &quot;0.3&quot;   # 需要 split 或 StreamExt / SinkExt 时使用</code></pre></figure>
+<div class="callout callout-note"><div class="callout-title">和其他章节一样</div><div class="callout-body"><p>本站基于 axum 0.8.9。<code>extract::ws</code> 模块只有在启用 <code>ws</code> feature 后才会出现；FAQ 里常见的 <code>axum::extract::ws::WebSocketUpgrade</code> 找不到，多半就是忘了开这个 feature。</p></div></div>
+<h2 id="sec-2"><span class="h-text">最小可用示例</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<p>一个最简单的回声（echo）服务：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">src/main.rs</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    response::Response,
+    routing::any,
+    Router,
+};
+
+#[tokio::main]
+async fn main() {
+    let app = Router::new().route(&quot;/ws&quot;, any(handler));
+
+    let listener = tokio::net::TcpListener::bind(&quot;127.0.0.1:3000&quot;)
+        .await
+        .unwrap();
+    axum::serve(listener, app).await.unwrap();
+}
+
+// 处理握手请求：返回 on_upgrade 构造出的响应
+async fn handler(ws: WebSocketUpgrade) -&gt; Response {
+    ws.on_upgrade(handle_socket)
+}
+
+// 握手成功后，这个函数在单独的任务里运行，直到连接关闭
+async fn handle_socket(mut socket: WebSocket) {
+    while let Some(msg) = socket.recv().await {
+        let msg = match msg {
+            Ok(msg) =&gt; msg,
+            // 连接出错（客户端异常断开等）
+            Err(_) =&gt; return,
+        };
+
+        // 原样发回去；发送失败说明客户端已经断开
+        if socket.send(msg).await.is_err() {
+            return;
+        }
+    }
+}</code></pre></figure>
+<p>几个容易忽略的细节：</p>
+<ul><li><strong>路由用 <code>any</code> 而不是 <code>get</code></strong>。HTTP/1.1 的 WebSocket 升级请求方法是 <code>GET</code>；而在 HTTP/2 及更高版本中，RFC 9113 规定用 <code>CONNECT</code>。用 <code>any(...)</code> 才能同时兼容两种版本。</li><li><code>WebSocketUpgrade</code> 是一个<strong>提取器</strong>，它检查 <code>Connection: Upgrade</code>、<code>Upgrade: websocket</code>、<code>Sec-WebSocket-Version</code>、<code>Sec-WebSocket-Key</code> 等请求头，任何一项不合法都会直接返回对应的拒绝响应（4xx）。</li><li><code>ws.on_upgrade(callback)</code> 会返回一个 <code>Response</code>（HTTP/1.1 下是 <code>101 Switching Protocols</code>，HTTP/2+ 下是 <code>200</code>），<strong>必须把它作为处理器的返回值返回</strong>，升级才会真正发生。它标了 <code>#[must_use]</code>，忘 return 时编译器会提醒你。</li><li>回调 <code>callback</code> 接收一个 <code>WebSocket</code>，在升级完成后由 axum 在后台任务中执行。回调返回时，连接随之关闭。</li></ul>
+<h2 id="sec-3"><span class="h-text">升级流程：什么时候还能拿到请求信息</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>整个生命周期可以分成两段：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">文本</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-text">HTTP 请求
+   │
+   ▼
+处理器运行（此时还能用普通提取器：State、HeaderMap、Query、ConnectInfo…）
+   │  返回 ws.on_upgrade(回调)
+   ▼
+返回 101 Switching Protocols ──▶ 协议升级（后台任务）
+                                     │
+                                     ▼
+                              回调(WebSocket) 开始运行
+                              只能通过 socket.recv() / send() 通信</code></pre></figure>
+<p>这带来一个很实际的影响：<strong>升级完成之后，就拿不到 HTTP 请求头、<code>ConnectInfo</code> 这些东西了</strong>。所以需要在升级前把想要的信息提取出来，然后 <code>move</code> 进回调闭包。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, ConnectInfo, State},
+    response::Response,
+    routing::any,
+    Router,
+};
+use std::net::SocketAddr;
+
+#[derive(Clone)]
+struct AppState {
+    // ... 比如数据库连接池、广播通道
+}
+
+async fn handler(
+    ws: WebSocketUpgrade,
+    State(state): State&lt;AppState&gt;,
+    ConnectInfo(addr): ConnectInfo&lt;SocketAddr&gt;,
+) -&gt; Response {
+    // 升级前把状态和客户端地址捕获进闭包
+    ws.on_upgrade(move |socket| handle_socket(socket, state, addr))
+}
+
+async fn handle_socket(mut socket: WebSocket, state: AppState, addr: SocketAddr) {
+    // ...
+}
+
+let app = Router::new()
+    .route(&quot;/ws&quot;, any(handler))
+    .with_state(AppState { /* ... */ });</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">提取器的顺序限制</div><div class="callout-body"><p><code>WebSocketUpgrade</code> 实现了 <code>FromRequestParts</code>，只要放在参数<strong>不是最后一个</strong>也能正常工作（它不消耗请求体），所以可以和其他提取器自由组合。真正要求「必须是最后一个」的是 <code>Multipart</code>、<code>Json</code> 这类消耗请求体的提取器，详见<a href="extract.html">提取器</a>。</p></div></div>
+<h2 id="sec-4"><span class="h-text">并发收发：两种写法</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p><code>WebSocket</code> 同时实现了 <code>Stream&lt;Item = Result&lt;Message, Error&gt;&gt;</code> 和 <code>Sink&lt;Message&gt;</code>，所以既能 <code>recv()</code> 也能 <code>send()</code>。但一个任务里顺序地 <code>recv().await</code> 再 <code>send().await</code> 在等待期间会阻塞另一端——想要<strong>同时</strong>读和写，有两种常见方案。</p>
+<h3 id="sec-5"><span class="h-text">方案一：actor 模式（推荐）</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h3>
+<p>让<strong>一个任务独占 <code>WebSocket</code></strong>，用 <code>tokio::select!</code> 在「从 socket 读消息」和「从 <code>mpsc</code> 通道收其他任务要发送的消息」之间竞争。其他任务想给客户端发消息，只需往通道里发。</p>
+<p>这样做的好处是不需要给 socket 加锁，也就不会有锁竞争；而且 <code>WebSocket::recv</code> 是<strong>取消安全（cancel safe）</strong>的，直接放在 <code>select!</code> 分支里不会丢消息。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::{Message, WebSocket};
+use tokio::sync::mpsc;
+
+async fn handle_socket(mut socket: WebSocket) {
+    // 其他任务通过 tx 往客户端发消息
+    let (tx, mut rx) = mpsc::channel::&lt;Message&gt;(32);
+    tokio::spawn(background_task(tx));
+
+    loop {
+        tokio::select! {
+            // 分支一：读取客户端发来的消息
+            msg = socket.recv() =&gt; {
+                match msg {
+                    Some(Ok(msg)) =&gt; {
+                        // 处理客户端消息，例如回声
+                        if socket.send(msg).await.is_err() {
+                            return;
+                        }
+                    }
+                    // 客户端断开，或发生协议错误
+                    _ =&gt; return,
+                }
+            }
+            // 分支二：把其他任务要发的消息写给客户端
+            Some(msg) = rx.recv() =&gt; {
+                if socket.send(msg).await.is_err() {
+                    // 客户端已断开
+                    return;
+                }
+            }
+        }
+    }
+}
+
+async fn background_task(tx: mpsc::Sender&lt;Message&gt;) {
+    // 例如定时推送、订阅消息队列……
+    let _ = tx.send(Message::text(&quot;hello from background&quot;)).await;
+}</code></pre></figure>
+<div class="callout callout-tip"><div class="callout-title">为什么 <code>recv</code> 取消安全很重要</div><div class="callout-body"><p><code>select!</code> 每一轮都会把没完成的分支「取消」掉。如果 <code>recv()</code> 被取消时会丢掉已读到一半的消息，那么高频推送的场景下就会莫名丢消息。axum 文档明确保证 <code>WebSocket::recv</code> 是取消安全的，可以放心放进 <code>select!</code>。</p></div></div>
+<h3 id="sec-6"><span class="h-text">方案二：<code>split()</code> 拆成读写两半</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h3>
+<p>如果你更习惯「一个任务读、一个任务写」，可以用 <code>futures_util::StreamExt::split</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::{Message, WebSocket};
+use futures_util::{
+    sink::SinkExt,
+    stream::{SplitSink, SplitStream, StreamExt},
+};
+
+async fn handle_socket(socket: WebSocket) {
+    let (mut sender, mut receiver) = socket.split();
+
+    tokio::spawn(write(sender));
+    tokio::spawn(read(receiver));
+}
+
+async fn read(mut receiver: SplitStream&lt;WebSocket&gt;) {
+    while let Some(Ok(msg)) = receiver.next().await {
+        // 处理客户端消息
+        println!(&quot;收到：{msg:?}&quot;);
+    }
+}
+
+async fn write(mut sender: SplitSink&lt;WebSocket, Message&gt;) {
+    // 主动向客户端推送
+    let _ = sender.send(Message::text(&quot;hello&quot;)).await;
+}</code></pre></figure>
+<p>代价是：<code>split</code> 后的两半各自带一把锁，<strong>每次读写都要加锁</strong>。高并发或高频消息时性能不如 actor 模式，axum 文档也建议「优先用 actor 模式」。另外，两个任务需要互相感知退出时，可以参考下面的聊天室示例用 <code>select!</code> 互相 <code>abort</code>。</p>
+<h2 id="sec-7"><span class="h-text"><code>Message</code>：WebSocket 的消息类型</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">pub enum Message {
+    Text(Utf8Bytes),          // 文本消息（保证是合法 UTF-8）
+    Binary(Bytes),            // 二进制消息
+    Ping(Bytes),              // Ping 帧，负载不超过 125 字节
+    Pong(Bytes),              // Pong 帧，负载不超过 125 字节
+    Close(Option&lt;CloseFrame&gt;),// 关闭帧，可带关闭码和原因
+}</code></pre></figure>
+<p>常用构造与读取方法：</p>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>作用</th></tr></thead><tbody><tr><td><code>Message::text(impl Into&lt;Utf8Bytes&gt;)</code></td><td>构造文本消息，例如 <code>Message::text(&quot;hi&quot;)</code> 或 <code>Message::text(String::from(&quot;hi&quot;))</code></td></tr><tr><td><code>Message::binary(impl Into&lt;Bytes&gt;)</code></td><td>构造二进制消息，例如 <code>Message::binary(vec![1, 2, 3])</code></td></tr><tr><td><code>msg.to_text()</code></td><td>尝试以 <code>&amp;str</code> 读取负载，二进制数据会做 UTF-8 校验</td></tr><tr><td><code>msg.into_text()</code></td><td>消耗消息，返回 <code>Result&lt;Utf8Bytes, Error&gt;</code></td></tr><tr><td><code>msg.into_data()</code></td><td>消费消息，取出原始字节 <code>Bytes</code>（文本按 UTF-8 字节返回）</td></tr><tr><td><code>String</code> → <code>Message</code></td><td>通过 <code>From&lt;String&gt;</code> 可以直接 <code>.into()</code> 成文本消息</td></tr></tbody></table></div>
+<p>注意 <code>Message::Text</code> 里装的是 <code>Utf8Bytes</code>（一个保证合法的 UTF-8 字节串），而不是 <code>String</code>。这样做是为了避免从网络读入的消息产生非法 UTF-8；<code>Utf8Bytes</code> 提供 <code>from_static</code>、<code>as_str()</code>，也能直接 <code>as_str()</code> 判空、比较。写代码时 <code>Message::text(&quot;hello&quot;)</code> 最省事。</p>
+<h3 id="sec-8"><span class="h-text">Ping 和 Pong 会被自动处理</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h3>
+<p>收到客户端的 <code>Ping</code> 时，<strong>axum（底层 tungstenite）会自动回复一个 <code>Pong</code></strong>，你不需要手动处理；收到 <code>Ping</code> 消息你可以选择看一眼负载，也可以直接忽略。反过来，你想主动发 <code>Ping</code> 探活也可以，但要自己构造：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::{Message, WebSocket};
+
+async fn ping(socket: &amp;mut WebSocket) {
+    // 负载长度必须小于 125 字节；发送后对端会自动回 Pong
+    let _ = socket.send(Message::Ping(vec![1, 2, 3].into())).await;
+}</code></pre></figure>
+<h3 id="sec-9"><span class="h-text">优雅关闭与关闭码</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h3>
+<p>关闭连接有两种方式：</p>
+<ul><li><strong>直接丢弃 <code>WebSocket</code></strong>：连接会被干净地关掉，相当于「不告而别」。</li><li><strong>发送 <code>Message::Close(Some(CloseFrame { code, reason }))</code></strong>：走标准的关闭握手。发送关闭帧后，你仍然可以继续读取消息，但再尝试发送就会出错；如果收到对端的关闭帧，axum 会自动回复关闭帧，不需要你手动呼应。</li></ul>
+<p><code>CloseFrame</code> 的结构是：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">pub struct CloseFrame {
+    pub code: u16,        // 关闭码，常用值见下表
+    pub reason: Utf8Bytes,// 关闭原因，通常是一小段说明文字
+}</code></pre></figure>
+<p>常用关闭码定义在 <code>axum::extract::ws::close_code</code> 里：</p>
+<div class="table-wrap"><table><thead><tr><th>常量</th><th>值</th><th>含义</th></tr></thead><tbody><tr><td><code>NORMAL</code></td><td>1000</td><td>正常关闭</td></tr><tr><td><code>AWAY</code></td><td>1001</td><td>一方正在离开（如页面关闭、服务重启）</td></tr><tr><td><code>PROTOCOL</code></td><td>1002</td><td>协议错误</td></tr><tr><td><code>UNSUPPORTED</code></td><td>1003</td><td>收到无法处理的数据类型（如只支持文本却收到二进制）</td></tr><tr><td><code>STATUS</code></td><td>1005</td><td>保留值，表示「没有携带状态码」</td></tr><tr><td><code>ABNORMAL</code></td><td>1006</td><td>保留值，表示连接异常关闭（没有关闭帧）</td></tr><tr><td><code>INVALID</code></td><td>1007</td><td>收到的数据与消息类型不符（如文本里不是合法 UTF-8）</td></tr><tr><td><code>POLICY</code></td><td>1008</td><td>违反策略</td></tr><tr><td><code>SIZE</code></td><td>1009</td><td>消息过大</td></tr><tr><td><code>EXTENSION</code></td><td>1010</td><td>客户端期望服务器协商了某个扩展，但没有</td></tr><tr><td><code>ERROR</code></td><td>1011</td><td>服务器遇到意外错误，无法继续</td></tr><tr><td><code>RESTART</code></td><td>1012</td><td>服务重启</td></tr><tr><td><code>AGAIN</code></td><td>1013</td><td>服务暂时过载，请稍后重试</td></tr></tbody></table></div>
+<p>发送关闭帧的写法：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::{close_code, CloseFrame, Message, Utf8Bytes, WebSocket};
+
+async fn shutdown(socket: &amp;mut WebSocket) {
+    let _ = socket
+        .send(Message::Close(Some(CloseFrame {
+            code: close_code::NORMAL,
+            reason: Utf8Bytes::from_static(&quot;Goodbye&quot;),
+        })))
+        .await;
+}</code></pre></figure>
+<h2 id="sec-10"><span class="h-text"><code>WebSocketUpgrade</code> 的配置项</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h2>
+<p><code>WebSocketUpgrade</code> 提供了一组链式方法，用来调整缓冲区、消息大小限制和子协议协商。所有配置都必须在调用 <code>on_upgrade</code> 之前完成。</p>
+<div class="table-wrap"><table><thead><tr><th>方法</th><th>默认值</th><th>说明</th></tr></thead><tbody><tr><td><code>read_buffer_size(usize)</code></td><td>128 KiB</td><td>读缓冲区容量</td></tr><tr><td><code>write_buffer_size(usize)</code></td><td>128 KiB</td><td>写缓冲区达到多少字节才真正刷到底层流；设为 0 表示每条消息立即写出</td></tr><tr><td><code>max_write_buffer_size(usize)</code></td><td>无限制</td><td>写缓冲区上限；写失败导致缓冲堆积到上限时会形成背压</td></tr><tr><td><code>max_message_size(usize)</code></td><td>64 MiB</td><td>单条消息的最大体积，超过会以 1009 关闭连接</td></tr><tr><td><code>max_frame_size(usize)</code></td><td>16 MiB</td><td>单个帧的最大体积</td></tr><tr><td><code>accept_unmasked_frames(bool)</code></td><td><code>false</code></td><td>是否接受客户端未掩码的帧（RFC 要求客户端必须掩码；一般保持关闭）</td></tr><tr><td><code>protocols(iter)</code></td><td>无</td><td>声明服务器支持的子协议，按优先级从高到低排列</td></tr><tr><td><code>on_failed_upgrade(callback)</code></td><td>静默忽略</td><td>升级失败时调用的回调</td></tr><tr><td><code>on_upgrade(callback)</code></td><td>—</td><td>完成升级并启动回调，返回 <code>Response</code></td></tr></tbody></table></div>
+<p>示例：限制消息不超过 1 MiB，并关闭「未掩码帧」的宽松模式：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::{WebSocket, WebSocketUpgrade};
+use axum::response::Response;
+
+async fn handler(ws: WebSocketUpgrade) -&gt; Response {
+    ws.max_message_size(1024 * 1024)
+        .max_frame_size(1024 * 1024)
+        .on_upgrade(handle)
+}
+
+async fn handle(_socket: WebSocket) {
+    // ...
+}</code></pre></figure>
+<div class="callout callout-warn"><div class="callout-title">尽早限制消息大小</div><div class="callout-body"><p>默认单条消息上限 64 MiB 偏大。如果这个服务面向公网，建议按业务调小 <code>max_message_size</code> 和 <code>max_frame_size</code>，避免单个连接占用过多内存。</p></div></div>
+<h2 id="sec-11"><span class="h-text">子协议协商</span><a class="anchor" href="#sec-11" aria-label="本节链接">#</a></h2>
+<p>有些应用在 WebSocket 之上还有自己的协议约定（例如 GraphQL over WebSocket、MQTT over WebSocket）。客户端会在握手时通过 <code>Sec-WebSocket-Protocol</code> 请求头发送一个列表，服务器挑选一个作为响应头返回，这就是<strong>子协议（subprotocol）协商</strong>。</p>
+<p>用 <code>protocols()</code> 声明服务器支持的协议，<strong>按优先级从高到低排列</strong>；服务器会选择第一个客户端也支持的协议：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::ws::{WebSocket, WebSocketUpgrade},
+    response::Response,
+    routing::any,
+    Router,
+};
+
+let app = Router::new().route(&quot;/ws&quot;, any(handler));
+
+async fn handler(ws: WebSocketUpgrade) -&gt; Response {
+    ws.protocols([&quot;graphql-ws&quot;, &quot;graphql-transport-ws&quot;])
+        .on_upgrade(|socket| async {
+            // 在回调里可以查询最终选中的协议
+            println!(&quot;选中协议：{:?}&quot;, socket.protocol());
+            let _ = socket;
+        })
+}</code></pre></figure>
+<p>如果需要更灵活的选择逻辑，可以自己检查客户端支持的协议：</p>
+<ul><li><code>requested_protocols()</code>：返回客户端请求的协议列表（迭代器，元素是 <code>&amp;HeaderValue</code>）。</li><li><code>set_selected_protocol(HeaderValue)</code>：手动指定选中的协议；如果和 <code>protocols()</code> 同时使用，<strong>以最后调用的那个为准</strong>。</li><li><code>selected_protocol()</code>：查看当前已选择的协议。</li><li>连接建立后，回调里用 <code>socket.protocol()</code> 获取最终选中的协议，返回 <code>Option&lt;&amp;HeaderValue&gt;</code>。</li></ul>
+<div class="callout callout-note"><div class="callout-title">客户端可能拒绝</div><div class="callout-body"><p>RFC 6455 要求服务器回传的 <code>Sec-WebSocket-Protocol</code> 必须是客户端请求过的值，否则部分浏览器会直接关闭连接。所以手动 <code>set_selected_protocol</code> 时务必先检查 <code>requested_protocols()</code>。</p></div></div>
+<h2 id="sec-12"><span class="h-text">升级失败的回调</span><a class="anchor" href="#sec-12" aria-label="本节链接">#</a></h2>
+<p>升级动作发生在后台任务里。如果升级过程失败（例如底层连接提前断开），默认情况下错误会被<strong>静默忽略</strong>。需要记录日志或做监控时，用 <code>on_failed_upgrade</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::extract::ws::WebSocketUpgrade;
+use axum::response::Response;
+
+async fn handler(ws: WebSocketUpgrade) -&gt; Response {
+    ws.on_failed_upgrade(|error| {
+        // error 是 axum::Error，可以打印日志或上报监控
+        eprintln!(&quot;WebSocket 升级失败：{error}&quot;);
+    })
+    .on_upgrade(|socket| async move {
+        // ...
+    })
+}</code></pre></figure>
+<h2 id="sec-13"><span class="h-text">实战：广播聊天室</span><a class="anchor" href="#sec-13" aria-label="本节链接">#</a></h2>
+<p>下面这个例子改编自官方 <code>examples/chat</code>：所有连上来的客户端都会收到其他人发的消息。关键点是共享一个 <code>tokio::sync::broadcast</code> 通道，每个连接订阅它，并在「读客户端消息」和「读广播消息」两个任务之间二选一。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">src/main.rs</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        State,
+    },
+    response::{Html, IntoResponse},
+    routing::get,
+    Router,
+};
+use futures_util::{sink::SinkExt, stream::StreamExt};
+use std::sync::Arc;
+use tokio::sync::broadcast;
+
+struct AppState {
+    // 广播通道：任意一个客户端发消息，所有订阅者都会收到
+    tx: broadcast::Sender&lt;String&gt;,
+}
+
+#[tokio::main]
+async fn main() {
+    let (tx, _) = broadcast::channel::&lt;String&gt;(100);
+    let state = Arc::new(AppState { tx });
+
+    let app = Router::new()
+        .route(&quot;/&quot;, get(|| async { Html(&quot;&lt;h1&gt;聊天室&lt;/h1&gt;&quot;) }))
+        .route(&quot;/ws&quot;, get(ws_handler))
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(&quot;127.0.0.1:3000&quot;)
+        .await
+        .unwrap();
+    axum::serve(listener, app).await.unwrap();
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(state): State&lt;Arc&lt;AppState&gt;&gt;,
+) -&gt; impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_socket(socket, state))
+}
+
+async fn handle_socket(socket: WebSocket, state: Arc&lt;AppState&gt;) {
+    // 拆成读写两半，分别交给两个任务
+    let (mut sender, mut receiver) = socket.split();
+
+    // 先订阅，再开始转发，避免漏掉消息
+    let mut rx = state.tx.subscribe();
+
+    // 任务一：把广播通道里的消息写给当前客户端
+    let mut send_task = tokio::spawn(async move {
+        while let Ok(msg) = rx.recv().await {
+            if sender.send(axum::extract::ws::Message::text(msg)).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    // 任务二：读取当前客户端的消息，广播给所有人
+    let tx = state.tx.clone();
+    let mut recv_task = tokio::spawn(async move {
+        while let Some(Ok(msg)) = receiver.next().await {
+            if let axum::extract::ws::Message::Text(text) = msg {
+                // 发送失败只说明当前没有其他订阅者，不影响服务
+                let _ = tx.send(format!(&quot;客户端说：{text}&quot;));
+            }
+        }
+    });
+
+    // 任意一个任务结束（比如客户端断开），就中止另一个
+    tokio::select! {
+        _ = &amp;mut send_task =&gt; recv_task.abort(),
+        _ = &amp;mut recv_task =&gt; send_task.abort(),
+    }
+
+    let _ = state.tx.send(&quot;有人离开了聊天室&quot;.to_string());
+}</code></pre></figure>
+<p>几点说明：</p>
+<ul><li><code>broadcast::Sender::send</code> 在没有订阅者时会返回 <code>Err</code>，这属于正常情况，忽略即可。</li><li>两个任务用 <code>tokio::select!</code> 互相中止，保证客户端断开后不会留下泄漏的任务。</li><li>如果你只是想给<strong>某一个</strong>连接推送消息，用前面 actor 模式里的 <code>mpsc</code> 通道更合适；<code>broadcast</code> 适合「一对多」。</li></ul>
+<h2 id="sec-14"><span class="h-text">测试和调试建议</span><a class="anchor" href="#sec-14" aria-label="本节链接">#</a></h2>
+<ul><li>浏览器端调试可以直接用开发者工具里的 <code>new WebSocket(&quot;ws://127.0.0.1:3000/ws&quot;)</code>。</li><li>Rust 端可以用官方示例里的客户端（<code>examples/websockets</code>），或者用 <code>tokio-tungstenite</code> 写测试客户端。</li><li>使用 <code>tracing</code> + <code>tower-http</code> 的 <code>TraceLayer</code> 记录握手请求；注意它只能看到升级前的 HTTP 请求，连接建立后的消息需要自己在回调里打日志。</li><li>部署在反向代理（Nginx 等）后面时，记得转发 <code>Upgrade</code> 和 <code>Connection</code> 头，并调大代理的读写超时（<code>proxy_read_timeout</code>），否则长连接会被代理掐断。</li></ul>
+<h2 id="sec-15"><span class="h-text">本章检查清单</span><a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h2>
+<ul><li>[ ] 打开 <code>axum</code> 的 <code>ws</code> feature，路由用 <code>any(...)</code> 注册。</li><li>[ ] 处理器返回 <code>ws.on_upgrade(...)</code> 的结果；需要请求头、连接地址、状态时在升级前提取并 <code>move</code> 进闭包。</li><li>[ ] 需要同时读写时优先用 actor 模式（单任务 + <code>mpsc</code> + <code>select!</code>）；用 <code>split()</code> 时记得处理两个任务的生命周期。</li><li>[ ] 关闭连接用 <code>Message::Close(Some(CloseFrame { code, reason }))</code>；<code>Ping</code> 会自动回 <code>Pong</code>。</li><li>[ ] 按业务调整 <code>max_message_size</code>、<code>max_frame_size</code> 等限制；需要子协议时用 <code>protocols([...])</code>。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="testing.html"><span class="pager-dir">← 上一章</span><span class="pager-title">10 · 测试</span></a><a class="pager-card next" href="sse.html"><span class="pager-dir">下一章 →</span><span class="pager-title">12 · SSE 服务器推送</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

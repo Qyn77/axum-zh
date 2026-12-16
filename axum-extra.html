@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>axum-extra 扩展库 · axum 中文学习站</title>
+<meta name="description" content="按需开启的官方扩展：TypedHeader、Cookie、Either、WithRejection、Cached、JsonLines、TypedPath 与常用响应工具。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html" class="active" aria-current="page"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">axum-extra 扩展库</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://docs.rs/axum-extra/latest/axum_extra/" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 14 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>axum-extra 扩展库</h1>
+        <p class="page-en">axum-extra 0.12.6 · 官方配套 crate</p>
+        <p class="lede">按需开启的官方扩展：TypedHeader、Cookie、Either、WithRejection、Cached、JsonLines、TypedPath 与常用响应工具。</p>
+<p><code>axum-extra</code> 是 axum 官方仓库里的配套 crate（<code>tokio-rs/axum</code> 的 <code>axum-extra/</code> 目录），提供那些「不该塞进核心、但大家迟早会用到」的额外工具：类型化请求头、Cookie、类型安全路由、自定义拒绝、NDJSON、更好的文件下载响应等等。</p>
+<p>核心原则是<strong>按需开启</strong>：每个功能都藏在一个 feature 后面，用到哪个开哪个，不用就不增加编译时间。截至本文档快照（2026-12-17），<code>axum-extra</code> 最新版本为 <strong>0.12.6</strong>，依赖 <code>axum ^0.8.9</code>，与本站所讲的 axum 0.8.9 配套。</p>
+<h2 id="sec-1"><span class="h-text">安装与 feature</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Shell</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-bash"># 只开需要的 feature
+cargo add axum-extra --features typed-header,cookie,cookie-private</code></pre></figure>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dependencies]
+axum = &quot;0.8&quot;
+axum-extra = { version = &quot;0.12&quot;, features = [&quot;typed-header&quot;, &quot;cookie&quot;] }</code></pre></figure>
+<p>完整的 feature 列表（✔ 表示默认开启）：</p>
+<div class="table-wrap"><table><thead><tr><th>feature</th><th>作用</th><th>默认</th></tr></thead><tbody><tr><td><code>tracing</code></td><td>记录内置提取器的拒绝日志</td><td>✔</td></tr><tr><td><code>typed-header</code></td><td><code>TypedHeader</code> 提取器 / 响应（基于 <code>headers</code> crate）</td><td></td></tr><tr><td><code>cookie</code></td><td><code>CookieJar</code> 提取器</td><td></td></tr><tr><td><code>cookie-signed</code></td><td><code>SignedCookieJar</code>（签名校验）</td><td></td></tr><tr><td><code>cookie-private</code></td><td><code>PrivateCookieJar</code>（加密 + 校验）</td><td></td></tr><tr><td><code>cookie-key-expansion</code></td><td>启用 <code>Key::derive_from</code></td><td></td></tr><tr><td><code>multipart</code></td><td><code>axum_extra::extract::Multipart</code></td><td></td></tr><tr><td><code>cached</code></td><td><code>Cached</code> 提取器：缓存其他提取器的结果</td><td></td></tr><tr><td><code>with-rejection</code></td><td><code>WithRejection</code>：自定义提取失败时的响应</td><td></td></tr><tr><td><code>optional-path</code></td><td><code>OptionalPath</code> 提取器</td><td></td></tr><tr><td><code>json-lines</code></td><td><code>JsonLines</code> 提取器与响应（NDJSON）</td><td></td></tr><tr><td><code>json-deserializer</code></td><td>流式 <code>JsonDeserializer</code></td><td></td></tr><tr><td><code>routing</code></td><td><code>RouterExt</code> 等路由工具</td><td></td></tr><tr><td><code>typed-routing</code></td><td><code>TypedPath</code>、<code>#[derive(TypedPath)]</code>（自动启用 <code>routing</code>）</td><td></td></tr><tr><td><code>middleware</code></td><td><code>option_layer</code> 等中间件小工具</td><td></td></tr><tr><td><code>handler</code></td><td>处理器小工具</td><td></td></tr><tr><td><code>attachment</code></td><td><code>Attachment</code> 响应：强制作为附件下载</td><td></td></tr><tr><td><code>file-stream</code></td><td><code>FileStream</code> 响应：流式文件（支持 Range）</td><td></td></tr><tr><td><code>erased-json</code></td><td><code>ErasedJson</code>：擦除具体类型的 JSON 响应</td><td></td></tr><tr><td><code>error-response</code></td><td><code>InternalServerError</code> 响应</td><td></td></tr><tr><td><code>async-read-body</code></td><td><code>AsyncReadBody</code> 请求体</td><td></td></tr><tr><td><code>protobuf</code></td><td><code>Protobuf</code> 提取器与响应</td><td></td></tr><tr><td><code>form</code>（已弃用）</td><td>旧版 <code>Form</code>，axum 0.8 核心已内置</td><td></td></tr><tr><td><code>query</code>（已弃用）</td><td>旧版 <code>Query</code>，axum 0.8 核心已内置</td><td></td></tr></tbody></table></div>
+<div class="callout callout-note"><div class="callout-title">和 axum 的关系</div><div class="callout-body"><p><code>axum-extra</code> 的可选 feature 很多，但全部是「锦上添花」。刚开始学的时候完全可以不碰它，把<a href="routing.html">核心概念</a>和<a href="state.html">共享状态</a>吃透更重要。等你真正需要类型化请求头、Cookie 或类型安全路由时，再回来按需开启对应 feature 即可。</p></div></div>
+<h2 id="sec-2"><span class="h-text">模块地图</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>模块</th><th>内容</th></tr></thead><tbody><tr><td><code>axum_extra::extract</code></td><td>额外提取器：<code>CookieJar</code>、<code>PrivateCookieJar</code>、<code>SignedCookieJar</code>、<code>Cached</code>、<code>WithRejection</code>、<code>OptionalPath</code>、<code>JsonDeserializer</code>、<code>Query</code>、<code>Form</code></td></tr><tr><td><code>axum_extra::typed_header</code></td><td><code>TypedHeader</code>，并从 <code>headers</code> crate 重导出 <code>headers</code> 模块</td></tr><tr><td><code>axum_extra::either</code></td><td><code>Either</code>、<code>Either3</code> … <code>Either8</code>：合并多个提取器或响应类型</td></tr><tr><td><code>axum_extra::response</code></td><td><code>Attachment</code>、<code>FileStream</code>、<code>ErasedJson</code>、<code>InternalServerError</code>、<code>JavaScript</code> / <code>Css</code> / <code>Wasm</code> 等 MIME 响应</td></tr><tr><td><code>axum_extra::routing</code></td><td><code>TypedPath</code>、<code>RouterExt</code>、<code>vpath!</code>、<code>Resource</code></td></tr><tr><td><code>axum_extra::middleware</code></td><td><code>option_layer</code>（按 Option 条件挂载中间件）</td></tr><tr><td><code>axum_extra::json_lines</code></td><td><code>JsonLines</code>：换行分隔 JSON（NDJSON）的提取器和响应</td></tr><tr><td><code>axum_extra::protobuf</code></td><td><code>Protobuf</code> 提取器与响应</td></tr><tr><td><code>axum_extra::body</code></td><td><code>AsyncReadBody</code> 等额外请求体</td></tr><tr><td><code>axum_extra::handler</code></td><td>额外的处理器工具</td></tr></tbody></table></div>
+<p>下面挑最常用的几块逐一介绍。</p>
+<h2 id="sec-3"><span class="h-text"><code>TypedHeader</code>：类型化请求头</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<p>axum 核心的 <code>HeaderMap</code> 提取器拿到的是字符串 Map，要自己解析成 <code>u16</code>、时间、<code>Authorization</code> 等类型。开启 <code>typed-header</code> feature 后，<code>TypedHeader&lt;T&gt;</code> 可以直接把请求头解码成 <code>headers</code> crate 里的强类型：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    routing::get,
+    Router,
+};
+use axum_extra::{
+    TypedHeader,
+    headers::{UserAgent, Authorization, Bearer},
+};
+
+async fn handler(
+    TypedHeader(user_agent): TypedHeader&lt;UserAgent&gt;,
+    TypedHeader(auth): TypedHeader&lt;Authorization&lt;Bearer&gt;&gt;,
+) {
+    println!(&quot;浏览器：{}&quot;, user_agent.as_str());
+    println!(&quot;Token：{}&quot;, auth.token());
+}
+
+let app = Router::new().route(&quot;/&quot;, get(handler));</code></pre></figure>
+<p>它也能反过来作为响应的一部分，自动设置对应的响应头：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::response::IntoResponse;
+use axum_extra::TypedHeader;
+use axum_extra::headers::ContentType;
+
+async fn handler() -&gt; (TypedHeader&lt;ContentType&gt;, &amp;&#x27;static str) {
+    (TypedHeader(ContentType::text_utf8()), &quot;Hello, World!&quot;)
+}</code></pre></figure>
+<p>可选请求头用 <code>Option&lt;TypedHeader&lt;...&gt;&gt;</code> 提取——<code>Option</code> 对实现了 <code>OptionalFromRequestParts</code> 的提取器是透明的：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum_extra::{TypedHeader, headers::UserAgent};
+
+async fn handler(user_agent: Option&lt;TypedHeader&lt;UserAgent&gt;&gt;) {
+    let ua = user_agent
+        .map(|TypedHeader(ua)| ua.to_string())
+        .unwrap_or_else(|| &quot;未知浏览器&quot;.to_string());
+    println!(&quot;{ua}&quot;);
+}</code></pre></figure>
+<p>请求头缺失或格式错误时返回 <code>TypedHeaderRejection</code>（400 或 401 等，取决于具体头部类型）。常用的类型包括：<code>UserAgent</code>、<code>Accept</code>、<code>ContentType</code>、<code>Authorization&lt;Bearer&gt;</code>、<code>Cookie</code>、<code>Host</code>、<code>Origin</code>、<code>Referer</code> 等，完整列表见 <code>headers</code> crate 文档。</p>
+<h2 id="sec-4"><span class="h-text">Cookie：<code>CookieJar</code>、<code>SignedCookieJar</code>、<code>PrivateCookieJar</code></span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<p>Cookie 的完整生命周期都在这三个提取器里：<strong>从请求里解析 <code>Cookie</code> 头，并把修改写回 <code>Set-Cookie</code> 响应头</strong>。</p>
+<p>三个类型对应三种安全级别：</p>
+<div class="table-wrap"><table><thead><tr><th>类型</th><th>需要的 feature</th><th>用途</th><th>安全保证</th></tr></thead><tbody><tr><td><code>CookieJar</code></td><td><code>cookie</code></td><td>普通 Cookie：会话 ID、主题偏好等</td><td><strong>无</strong>：客户端可以任意篡改</td></tr><tr><td><code>SignedCookieJar</code></td><td><code>cookie-signed</code></td><td>需要防篡改但不介意明文的值</td><td>HMAC 签名校验，<strong>内容仍以明文传输</strong></td></tr><tr><td><code>PrivateCookieJar</code></td><td><code>cookie-private</code></td><td>敏感数据（用户 ID、权限、小段状态）</td><td>使用 <code>Key</code> 加密 + 校验，<strong>既保密又防篡改</strong></td></tr></tbody></table></div>
+<h3 id="sec-5"><span class="h-text">基本用法</span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h3>
+<p>关键规则：<code>jar.add(...)</code> / <code>jar.remove(...)</code> 会返回一个<strong>新的 jar</strong>（链式调用），你必须把它作为响应的一部分返回出去，修改才会变成 <code>Set-Cookie</code> 头；只用不还等于什么都没做（类型上带了 <code>#[must_use]</code>，忘返回编译器会警告）。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    response::Redirect,
+    routing::{get, post},
+    Router,
+};
+use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
+
+// 登录：写入会话 Cookie，并跳转
+async fn login(jar: CookieJar) -&gt; (CookieJar, Redirect) {
+    let jar = jar.add(
+        Cookie::build((&quot;session_id&quot;, &quot;abc123&quot;))
+            .http_only(true) // JS 读取不到，降低 XSS 窃取风险
+            .secure(true)    // 只在 HTTPS 下发送
+            .same_site(SameSite::Lax)
+            .path(&quot;/&quot;)
+            .build(),
+    );
+
+    // 必须把 jar 一起返回，Set-Cookie 才会出现在响应里
+    (jar, Redirect::to(&quot;/me&quot;))
+}
+
+// 读取 Cookie
+async fn me(jar: CookieJar) -&gt; String {
+    match jar.get(&quot;session_id&quot;) {
+        Some(cookie) =&gt; format!(&quot;已登录，session_id = {}&quot;, cookie.value()),
+        None =&gt; &quot;未登录&quot;.to_string(),
+    }
+}
+
+// 退出登录：删除 Cookie
+async fn logout(jar: CookieJar) -&gt; (CookieJar, Redirect) {
+    let jar = jar.remove(Cookie::from(&quot;session_id&quot;));
+    (jar, Redirect::to(&quot;/&quot;))
+}
+
+let app = Router::new()
+    .route(&quot;/login&quot;, post(login))
+    .route(&quot;/me&quot;, get(me))
+    .route(&quot;/logout&quot;, post(logout));</code></pre></figure>
+<div class="callout callout-tip"><div class="callout-title"><code>cookie</code> crate 的重导出</div><div class="callout-body"><p><code>axum_extra::extract::cookie</code> 重导出了底层 <code>cookie</code> crate 的 <code>Cookie</code>、<code>SameSite</code>、<code>Expiration</code>、<code>Key</code> 等类型，一般不需要单独把 <code>cookie</code> 加进依赖；需要更细的 Cookie 构建选项时，再直接查阅 <code>cookie</code> crate 文档。</p></div></div>
+<h3 id="sec-6"><span class="h-text">签名与加密 Cookie</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h3>
+<p><code>SignedCookieJar</code> 和 <code>PrivateCookieJar</code> 需要一把 <code>Key</code>。axum-extra 的约定是：<strong>把 <code>Key</code> 放在应用状态里，并为 <code>Key</code> 实现 <code>FromRef</code></strong>（<code>FromRef</code> 的机制见<a href="state.html">共享状态</a>）。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::FromRef,
+    response::Redirect,
+    routing::{get, post},
+    Router,
+};
+use axum_extra::extract::cookie::{Cookie, Key, PrivateCookieJar};
+
+#[derive(Clone)]
+struct AppState {
+    key: Key,
+}
+
+// 让 PrivateCookieJar 能从 AppState 里取出 Key
+impl FromRef&lt;AppState&gt; for Key {
+    fn from_ref(state: &amp;AppState) -&gt; Self {
+        state.key.clone()
+    }
+}
+
+async fn set_secret(jar: PrivateCookieJar) -&gt; (PrivateCookieJar, Redirect) {
+    let jar = jar.add(Cookie::new(&quot;secret&quot;, &quot;only-server-can-read&quot;));
+    (jar, Redirect::to(&quot;/get&quot;))
+}
+
+async fn get_secret(jar: PrivateCookieJar) -&gt; String {
+    match jar.get(&quot;secret&quot;) {
+        Some(cookie) =&gt; format!(&quot;解密出的值：{}&quot;, cookie.value()),
+        None =&gt; &quot;没有这个 Cookie（或已被篡改）&quot;.to_string(),
+    }
+}
+
+let state = AppState {
+    // 生产环境不要每次启动都生成新 key，否则重启后所有旧 Cookie 全部失效
+    key: Key::generate(),
+};
+
+let app = Router::new()
+    .route(&quot;/set&quot;, post(set_secret))
+    .route(&quot;/get&quot;, get(get_secret))
+    .with_state(state);</code></pre></figure>
+<p>要点：</p>
+<ul><li><strong><code>Key</code> 必须持久、保密</strong>。生产环境通常从环境变量或密钥管理服务读取 64 字节密钥：<code>Key::from(&amp;[u8; 64])</code>；只有 32 字节主密钥时，可以开启 <code>cookie-key-expansion</code> feature 用 <code>Key::derive_from(&amp;[u8; 32])</code> 派生。</li><li>换 <code>Key</code> 等于让所有已签发的签名/加密 Cookie 失效（用户会被登出），这是预期行为。</li><li>用 <code>Arc&lt;AppState&gt;</code> 包装状态时无法直接 <code>impl FromRef&lt;Arc&lt;AppState&gt;&gt; for Key</code>，官方文档建议用 newtype（<code>struct AppState(Arc&lt;InnerState&gt;)</code> 并手动 <code>Deref</code>），或把 <code>Key</code> 字段放在外层结构体里。</li><li><code>SignedCookieJar</code> 的用法与 <code>PrivateCookieJar</code> 完全一样，只是类型名不同；记住它<strong>不加密</strong>，只是防篡改。</li></ul>
+<div class="callout callout-warn"><div class="callout-title">Cookie 与 CSRF</div><div class="callout-body"><p>Cookie 会被浏览器自动附带在请求上，涉及状态变更的接口（POST/PUT/DELETE）要考虑 CSRF 防护，例如校验 <code>Origin</code> / <code>Sec-Fetch-Site</code> 头、使用 <code>SameSite=Lax/Strict</code>，或使用 CSRF token。</p></div></div>
+<h2 id="sec-7"><span class="h-text"><code>Either</code>：把多个提取器 / 响应合成一个类型</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<p>开启 <code>either</code> 模块（无需 feature，默认可用）后，可以用 <code>Either</code>、<code>Either3</code> 到 <code>Either8</code> 表示「几种可能之一」。</p>
+<p>作为<strong>提取器</strong>——按顺序尝试，第一个成功的生效；全部失败时返回<strong>最后一个</strong>提取器的拒绝：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum_extra::either::Either3;
+use axum::Router;
+use axum::routing::get;
+
+// 假设 Admin 和 User 都实现了 FromRequestParts
+async fn handler(role: Either3&lt;Admin, User, Guest&gt;) {
+    match role {
+        Either3::E1(admin) =&gt; { /* 管理员 */ }
+        Either3::E2(user) =&gt; { /* 普通用户 */ }
+        Either3::E3(guest) =&gt; { /* 访客 */ }
+    }
+}</code></pre></figure>
+<p>作为<strong>响应</strong>——处理器在不同分支返回不同类型时，不想用 <code>Response</code> 擦除类型，可以用 <code>Either3</code>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    http::StatusCode,
+    response::IntoResponse,
+    Json,
+};
+use axum_extra::either::Either3;
+use serde_json::{json, Value};
+
+async fn handler(found: bool) -&gt; Either3&lt;Json&lt;Value&gt;, &amp;&#x27;static str, StatusCode&gt; {
+    if found {
+        Either3::E1(Json(json!({ &quot;data&quot;: &quot;...&quot; })))
+    } else if some_condition() {
+        Either3::E2(&quot;兜底文本&quot;)
+    } else {
+        Either3::E3(StatusCode::NOT_FOUND)
+    }
+}
+
+fn some_condition() -&gt; bool { false }</code></pre></figure>
+<p><code>Either</code> 只有两个分支（<code>E1</code> / <code>E2</code>），<code>Either3</code> 到 <code>Either8</code> 依次增加。</p>
+<h2 id="sec-8"><span class="h-text"><code>WithRejection</code>：自定义提取失败时的响应</span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h2>
+<p>内置提取器失败时返回自己的拒绝类型（如 <code>JsonRejection</code>），格式和你的 API 统一错误结构可能对不上。开启 <code>with-rejection</code> feature 后，<code>WithRejection</code> 可以包住任意提取器，并把它失败时的拒绝<strong>转换成你指定的类型</strong>：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::rejection::JsonRejection,
+    response::{IntoResponse, Response},
+    routing::post,
+    Json, Router,
+};
+use axum_extra::extract::WithRejection;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Payload {
+    name: String,
+}
+
+// 自己的拒绝类型
+struct ApiError(JsonRejection);
+
+impl From&lt;JsonRejection&gt; for ApiError {
+    fn from(rejection: JsonRejection) -&gt; Self {
+        ApiError(rejection)
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -&gt; Response {
+        let status = self.0.status();
+        let message = self.0.body_text();
+        (status, Json(serde_json::json!({ &quot;error&quot;: message }))).into_response()
+    }
+}
+
+async fn handler(
+    // Json 成功时得到 Payload；失败时错误会经由 ApiError 转成响应
+    WithRejection(Json(payload), _): WithRejection&lt;Json&lt;Payload&gt;, ApiError&gt;,
+) -&gt; String {
+    format!(&quot;hello {}&quot;, payload.name)
+}
+
+let app = Router::new().route(&quot;/users&quot;, post(handler));</code></pre></figure>
+<p>约束是：<code>R</code>（自定义错误）需要实现 <code>IntoResponse</code>，并且 <code>From&lt;E::Rejection&gt;</code>。注意 <code>WithRejection</code> 只能包一个提取器，若处理器有多个提取器，每个都要单独包。</p>
+<h2 id="sec-9"><span class="h-text"><code>Cached</code>：同一次请求内缓存提取结果</span><a class="anchor" href="#sec-9" aria-label="本节链接">#</a></h2>
+<p>如果多个提取器或处理器都要反复执行同一个「昂贵」的提取逻辑（比如查数据库拿当前登录用户、解析会话），开启 <code>cached</code> feature 后用 <code>Cached&lt;T&gt;</code> 只算一次，结果缓存在<strong>当前请求的 extensions</strong> 里：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::FromRequestParts,
+    http::request::Parts,
+};
+use axum_extra::extract::Cached;
+
+// 假设 Session 的提取很昂贵（要查库或解 JWT）
+#[derive(Clone)]
+struct Session { /* ... */ }
+
+impl&lt;S&gt; FromRequestParts&lt;S&gt; for Session where S: Send + Sync {
+    type Rejection = (axum::http::StatusCode, String);
+
+    async fn from_request_parts(_parts: &amp;mut Parts, _state: &amp;S) -&gt; Result&lt;Self, Self::Rejection&gt; {
+        // 这里做昂贵的加载……
+        Ok(Session { /* ... */ })
+    }
+}
+
+async fn handler1(Cached(session): Cached&lt;Session&gt;) {
+    // 第一次调用：真正执行 Session::from_request_parts
+    let _ = session;
+}
+
+async fn handler2(
+    Cached(session_a): Cached&lt;Session&gt;, // 命中缓存
+    Cached(session_b): Cached&lt;Session&gt;, // 同一个请求内也命中缓存
+) {
+    let _ = (session_a, session_b);
+}</code></pre></figure>
+<p>注意两点：</p>
+<ul><li>缓存是<strong>按类型</strong>区分的，同一类型只能缓存一个值；缓存只在当前请求内有效，不会跨请求复用。</li><li><code>Session</code> 需要是 <code>Clone</code>，因为会从缓存里克隆一份给调用方。</li></ul>
+<p>上面的 <code>handler1</code> / <code>handler2</code> 是示意写法；实际使用时通常是把 <code>Cached&lt;Session&gt;</code> 作为其他提取器的内部依赖，让同一个请求里多处获取 <code>Session</code> 时只查一次。</p>
+<h2 id="sec-10"><span class="h-text"><code>JsonLines</code>：NDJSON 流</span><a class="anchor" href="#sec-10" aria-label="本节链接">#</a></h2>
+<p>换行分隔 JSON（每行一个 JSON 文档，也叫 NDJSON、JSON Lines）常见于日志导出、批量导入和大模型流式输出。开启 <code>json-lines</code> feature 后，同一个 <code>JsonLines&lt;T&gt;</code> 既可以当提取器（读请求流），也可以当响应（写响应流）。</p>
+<p>作为<strong>提取器</strong>，逐条读取请求体里的 JSON：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::routing::post;
+use axum::Router;
+use axum_extra::json_lines::JsonLines;
+use futures_util::stream::StreamExt;
+
+async fn ingest(mut stream: JsonLines&lt;serde_json::Value&gt;) {
+    while let Some(value) = stream.next().await {
+        match value {
+            Ok(value) =&gt; println!(&quot;收到一条：{value}&quot;),
+            Err(err) =&gt; {
+                eprintln!(&quot;解析失败：{err}&quot;);
+                break;
+            }
+        }
+    }
+}
+
+let app = Router::new().route(&quot;/ingest&quot;, post(ingest));</code></pre></figure>
+<p>作为<strong>响应</strong>，把任意 <code>Stream&lt;Item = Result&lt;T, E&gt;&gt;</code> 序列化成 NDJSON 响应：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{response::Response, BoxError};
+use axum_extra::json_lines::JsonLines;
+use futures_core::stream::Stream;
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct Row {
+    id: u32,
+    name: String,
+}
+
+fn rows() -&gt; impl Stream&lt;Item = Result&lt;Row, BoxError&gt;&gt; {
+    // 实际中可能来自数据库游标或文件读取
+    futures_util::stream::iter(vec![
+        Ok(Row { id: 1, name: &quot;a&quot;.into() }),
+        Ok(Row { id: 2, name: &quot;b&quot;.into() }),
+    ])
+}
+
+async fn export() -&gt; Response {
+    JsonLines::new(rows()).into_response()
+}</code></pre></figure>
+<p>响应会自动设置 <code>content-type: application/x-ndjson</code>。</p>
+<h2 id="sec-11"><span class="h-text">类型安全路由：<code>TypedPath</code> 与 <code>vpath!</code></span><a class="anchor" href="#sec-11" aria-label="本节链接">#</a></h2>
+<p>开启 <code>typed-routing</code> feature 后，可以把路径和处理器参数绑定成一个类型，省去手写路径字符串与 <code>Path&lt;...&gt;</code> 的重复，还能反向生成 URL。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::Router;
+use axum_extra::routing::{RouterExt, TypedPath};
+use serde::Deserialize;
+
+// 路径 /users/{id} 对应类型 UsersMember
+#[derive(TypedPath, Deserialize)]
+#[typed_path(&quot;/users/{id}&quot;)]
+struct UsersMember {
+    id: u32,
+}
+
+#[derive(TypedPath)]
+#[typed_path(&quot;/users&quot;)]
+struct UsersCollection;
+
+// 处理器第一个参数必须是实现了 TypedPath 的类型
+async fn users_show(UsersMember { id }: UsersMember) -&gt; String {
+    format!(&quot;用户 {id}&quot;)
+}
+
+async fn users_create(_: UsersCollection, body: String) -&gt; String {
+    format!(&quot;创建：{body}&quot;)
+}
+
+let app = Router::new()
+    // 路径由处理器第一个参数的类型自动推导，不用再写路径字符串
+    .typed_get(users_show)
+    .typed_post(users_create);
+
+// 也可以反向生成 URL（TypedPath 实现了 Display）
+let member = UsersMember { id: 42 };
+assert_eq!(member.to_string(), &quot;/users/42&quot;);</code></pre></figure>
+<p>要点：</p>
+<ul><li><code>#[derive(TypedPath)]</code> 会生成 <code>TypedPath</code> 实现、<code>FromRequest</code> 实现（用 <code>serde::Deserialize</code> 解析路径参数）以及 <code>Display</code> 实现（用于反向生成路径）。因此结构体必须派生 <code>Deserialize</code>，除非是单元结构体。</li><li><code>TypedPath</code> 必须是处理器函数的<strong>第一个参数</strong>，后面可以照常接其他提取器（如 <code>Json&lt;T&gt;</code>）。</li><li>路由方法来自 <code>RouterExt</code>：<code>typed_get</code>、<code>typed_post</code>、<code>typed_put</code>、<code>typed_delete</code>、<code>typed_patch</code>、<code>typed_head</code>、<code>typed_options</code>、<code>typed_trace</code> 等。</li><li><code>vpath!(&quot;/users/{id}&quot;)</code> 宏可以在<strong>编译期</strong>校验路径字面量是否合法（比如必须以 <code>/</code> 开头、路径参数必须写成 <code>{id}</code> 而不是 axum 0.7 的 <code>:id</code>），写错直接编译失败。</li></ul>
+<p><code>axum_extra::routing::Resource</code> 则提供了 REST 风格的资源路由封装（<code>index</code> / <code>create</code> / <code>show</code> / <code>update</code> / <code>destroy</code> 对应不同方法），适合写 CRUD 时减少重复代码。</p>
+<h2 id="sec-12"><span class="h-text">响应与中间件小工具</span><a class="anchor" href="#sec-12" aria-label="本节链接">#</a></h2>
+<h3 id="sec-13"><span class="h-text"><code>Attachment</code>：强制作为附件下载</span><a class="anchor" href="#sec-13" aria-label="本节链接">#</a></h3>
+<p>开启 <code>attachment</code> feature 后，<code>Attachment&lt;T&gt;</code> 会设置 <code>Content-Disposition: attachment</code>，浏览器会弹出下载而不是直接展示：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, routing::get, Router};
+use axum_extra::response::Attachment;
+
+async fn download() -&gt; Result&lt;Attachment&lt;String&gt;, (StatusCode, String)&gt; {
+    let contents = tokio::fs::read_to_string(&quot;Cargo.toml&quot;)
+        .await
+        .map_err(|err| (StatusCode::NOT_FOUND, err.to_string()))?;
+
+    Ok(Attachment::new(contents)
+        .filename(&quot;Cargo.toml&quot;)
+        .content_type(&quot;text/x-toml&quot;))
+}
+
+let app = Router::new().route(&quot;/download&quot;, get(download));</code></pre></figure>
+<h3 id="sec-14"><span class="h-text"><code>FileStream</code>：流式文件响应</span><a class="anchor" href="#sec-14" aria-label="本节链接">#</a></h3>
+<p>开启 <code>file-stream</code> feature 后，<code>FileStream&lt;S&gt;</code> 包装一个字节流响应，设置 <code>content-type</code>（根据文件名推导）和 <code>content-length</code>，并支持 HTTP Range 请求：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, routing::get, Router};
+use axum_extra::response::FileStream;
+use tokio::fs::File;
+use tokio_util::io::ReaderStream;
+
+async fn read_file() -&gt; Result&lt;FileStream&lt;ReaderStream&lt;File&gt;&gt;, (StatusCode, String)&gt; {
+    let file = File::open(&quot;video.mp4&quot;)
+        .await
+        .map_err(|err| (StatusCode::NOT_FOUND, err.to_string()))?;
+
+    let reader = ReaderStream::new(file);
+
+    Ok(FileStream::new(reader).file_name(&quot;video.mp4&quot;).content_size(1024))
+}
+
+let app = Router::new().route(&quot;/video&quot;, get(read_file));</code></pre></figure>
+<p><code>FileStream::into_range_response(start, end, total_size)</code> 可以手动构造 206 Partial Content 响应。如果只是做静态文件服务，用 <code>tower-http</code> 的 <code>ServeDir</code> / <code>ServeFile</code> 更省事。</p>
+<h3 id="sec-15"><span class="h-text">MIME 响应与错误响应</span><a class="anchor" href="#sec-15" aria-label="本节链接">#</a></h3>
+<p><code>axum_extra::response</code> 还重导出了一些小包装类型：</p>
+<ul><li><code>JavaScript&lt;T&gt;</code>、<code>Css&lt;T&gt;</code>、<code>Wasm&lt;T&gt;</code>：自动设置对应的 <code>content-type</code>（如 <code>application/javascript; charset=utf-8</code>）。</li><li><code>ErasedJson</code>（<code>erased-json</code> feature）：用于在处理器返回类型里<strong>不暴露具体 JSON 类型</strong>的场景，宏 <code>axum_extra::json!</code> 可以直接构造，适合返回类型要保密或经常变化时。</li><li><code>InternalServerError</code>（<code>error-response</code> feature）：把错误信息记录到日志，但对客户端只返回一个不泄露内部细节的 500 响应。</li></ul>
+<h3 id="sec-16"><span class="h-text"><code>option_layer</code>：按条件挂载中间件</span><a class="anchor" href="#sec-16" aria-label="本节链接">#</a></h3>
+<p>开启 <code>middleware</code> feature 后，<code>option_layer(Option&lt;L&gt;)</code> 把 <code>Option</code> 转成一个 <code>Layer</code>：<code>Some(layer)</code> 时挂载，<code>None</code> 时什么也不做。搭配 <code>tower-http</code> 使用非常方便：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{routing::get, Router};
+use axum_extra::middleware::option_layer;
+use std::time::Duration;
+use tower_http::timeout::TimeoutLayer;
+
+let timeout = Some(Duration::from_secs(10));
+
+let app = Router::new()
+    .route(&quot;/&quot;, get(|| async {}))
+    .layer(option_layer(timeout.map(TimeoutLayer::new)));</code></pre></figure>
+<h3 id="sec-17"><span class="h-text">其他模块一句话</span><a class="anchor" href="#sec-17" aria-label="本节链接">#</a></h3>
+<ul><li><code>axum_extra::extract::OptionalPath</code>（<code>optional-path</code>）：把 <code>/foo/{id?}</code> 这种可选路径参数解析成 <code>OptionalPath&lt;T&gt;</code>，参数缺失时得到 <code>None</code> 而不是 404。</li><li><code>axum_extra::protobuf::Protobuf&lt;T&gt;</code>（<code>protobuf</code>）：与 <code>Json&lt;T&gt;</code> 完全类似的用法，只是内容类型是 <code>application/x-protobuf</code>。</li><li><code>axum_extra::extract::JsonDeserializer</code>（<code>json-deserializer</code>）：不把整个请求体读进内存，而是把 JSON 的反序列化过程变成流式（适合超大数组）。</li><li><code>axum_extra::extract::Form</code> / <code>Query</code>：已标记弃用，请直接使用 axum 核心提供的同名类型。</li><li><code>axum_extra::extract::multipart::Multipart</code>：与核心版功能相同，但字段独占检查在运行时进行，<code>Field</code> 不借用 <code>Multipart</code>，可以 <code>&#x27;static</code>。和核心版的对比见 <a href="multipart.html">Multipart</a> 一章。</li></ul>
+<h2 id="sec-18"><span class="h-text">一个组合示例：类型化路由 + 签名 Cookie</span><a class="anchor" href="#sec-18" aria-label="本节链接">#</a></h2>
+<p>把几块拼起来看：注册 <code>/users/{id}</code> 的处理器，要求携带 <code>Authorization: Bearer</code> 头，并读取签名 Cookie 中的会话。</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{http::StatusCode, Router};
+use axum_extra::{
+    TypedHeader,
+    headers::Authorization,
+    headers::authorization::Bearer,
+    extract::cookie::SignedCookieJar,
+    routing::TypedPath,
+};
+use serde::Deserialize;
+
+#[derive(TypedPath, Deserialize)]
+#[typed_path(&quot;/users/{id}&quot;)]
+struct UserDetail {
+    id: u32,
+}
+
+async fn show(
+    UserDetail { id }: UserDetail,
+    TypedHeader(auth): TypedHeader&lt;Authorization&lt;Bearer&gt;&gt;,
+    jar: SignedCookieJar,
+) -&gt; Result&lt;String, StatusCode&gt; {
+    let _ = auth.token();
+
+    let session = jar.get(&quot;session_id&quot;).ok_or(StatusCode::UNAUTHORIZED)?;
+
+    Ok(format!(&quot;用户 {id}，会话 {}&quot;, session.value()))
+}
+
+let app = Router::new().typed_get(show);</code></pre></figure>
+<p>这个例子同时用到了 <code>TypedPath</code>、<code>TypedHeader</code> 和 <code>SignedCookieJar</code>，对应的 feature 是 <code>typed-routing</code>、<code>typed-header</code>、<code>cookie-signed</code>。</p>
+<h2 id="sec-19"><span class="h-text">选型与使用建议</span><a class="anchor" href="#sec-19" aria-label="本节链接">#</a></h2>
+<ul><li><strong>先用核心 axum</strong>：<code>Json</code>、<code>Form</code>、<code>Query</code>、<code>Path</code> 这些核心都有，不必为了用「更全的版本」而引入 <code>axum-extra</code>。</li><li><strong>常见第一批要开的 feature</strong>：<code>typed-header</code>（写 API 几乎都会用到）、<code>cookie</code>（做登录会话）、<code>with-rejection</code>（统一错误格式）、<code>typed-routing</code>（喜欢类型安全路由时）。</li><li><strong>注意版本匹配</strong>：<code>axum-extra 0.12.x</code> 对应 axum 0.8.x；升级 axum 大版本时，<code>axum-extra</code> 需要同步升级。</li><li><strong>不要为了省几行代码引入整个生态</strong>：每个 feature 都只增加一点编译时间，但只开需要的，保持依赖干净。</li></ul>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="multipart.html"><span class="pager-dir">← 上一章</span><span class="pager-title">13 · Multipart 文件上传</span></a><a class="pager-card next" href="glossary.html"><span class="pager-dir">下一章 →</span><span class="pager-title">15 · 术语与译本说明</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

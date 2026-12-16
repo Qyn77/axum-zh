@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>测试 · axum 中文学习站</title>
+<meta name="description" content="把 Router 当普通 tower Service 来调用，不必真的起 HTTP 服务器，也能写出稳定、快速的集成测试。">
+<script>try{var q=new URLSearchParams(location.search).get('theme');var t=(q==='light'||q==='dark')?q:localStorage.getItem('axum-zh-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" id="progress" aria-hidden="true"></div>
+<aside class="sidebar" id="sidebar" aria-label="文档目录">
+  <a class="brand" href="index.html">
+    <span class="brand-mark" aria-hidden="true">ax</span>
+    <span class="brand-text"><strong>axum 中文学习站</strong><small>v0.8.9 文档快照 · 非官方</small></span>
+  </a>
+  <div class="search-wrap" id="searchWrap">
+    <input id="searchInput" type="search" placeholder="搜索文档…" autocomplete="off" spellcheck="false" aria-label="搜索文档">
+    <kbd class="search-kbd">/</kbd>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <nav class="nav" aria-label="章节">
+<div class="nav-group"><div class="nav-group-title">开始</div><ul class="nav-list">
+<li><a href="index.html"><span class="nav-no">01</span><span>首页与总览</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">核心概念</div><ul class="nav-list">
+<li><a href="routing.html"><span class="nav-no">02</span><span>路由</span></a></li>
+<li><a href="handler.html"><span class="nav-no">03</span><span>处理器</span></a></li>
+<li><a href="extract.html"><span class="nav-no">04</span><span>提取器</span></a></li>
+<li><a href="response.html"><span class="nav-no">05</span><span>响应</span></a></li>
+<li><a href="error-handling.html"><span class="nav-no">06</span><span>错误处理</span></a></li>
+<li><a href="middleware.html"><span class="nav-no">07</span><span>中间件</span></a></li>
+<li><a href="state.html"><span class="nav-no">08</span><span>共享状态</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">运行与测试</div><ul class="nav-list">
+<li><a href="serve.html"><span class="nav-no">09</span><span>启动服务</span></a></li>
+<li><a href="testing.html" class="active" aria-current="page"><span class="nav-no">10</span><span>测试</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">进阶专题</div><ul class="nav-list">
+<li><a href="websocket.html"><span class="nav-no">11</span><span>WebSocket</span></a></li>
+<li><a href="sse.html"><span class="nav-no">12</span><span>SSE 服务器推送</span></a></li>
+<li><a href="multipart.html"><span class="nav-no">13</span><span>Multipart 文件上传</span></a></li>
+<li><a href="axum-extra.html"><span class="nav-no">14</span><span>axum-extra 扩展库</span></a></li>
+</ul></div>
+<div class="nav-group"><div class="nav-group-title">附录</div><ul class="nav-list">
+<li><a href="glossary.html"><span class="nav-no">15</span><span>术语与译本说明</span></a></li>
+</ul></div>
+  </nav>
+  <div class="sidebar-foot">
+    <p>共 15 章 · 离线可读</p>
+    <p>对应 axum 0.8.9，快照于 2026-12-17</p>
+  </div>
+</aside>
+<div class="overlay" id="overlay"></div>
+<div class="shell">
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="打开目录" aria-controls="sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="crumb"><span class="crumb-root">axum 中文文档</span><span class="crumb-sep">/</span><span class="crumb-cur">测试</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="https://github.com/tokio-rs/axum/blob/main/examples/testing/src/main.rs" target="_blank" rel="noopener">原文 <span aria-hidden="true">↗</span></a>
+      <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换明暗主题" title="切换明暗主题"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+  <div class="content-grid">
+    <main class="main" id="main">
+      <article class="prose">
+        <div class="page-meta">
+          <span class="badge badge-no">第 10 章</span>
+          <span class="badge badge-soft">axum 0.8.9</span>
+          <span class="badge badge-soft">中文翻译</span>
+        </div>
+        <h1>测试</h1>
+        <p class="page-en">Testing axum apps · tower::Service</p>
+        <p class="lede">把 Router 当普通 tower Service 来调用，不必真的起 HTTP 服务器，也能写出稳定、快速的集成测试。</p>
+<p>测试 axum 应用比想象中简单：<strong><code>Router</code> 本身就实现了 <code>tower::Service</code></strong>，所以你可以直接把请求喂给它，不需要真的监听端口、启动 HTTP 服务器。</p>
+<h2 id="sec-1"><span class="h-text">核心思路</span><a class="anchor" href="#sec-1" aria-label="本节链接">#</a></h2>
+<ul><li>把「构建应用」抽成一个函数（比如 <code>fn app() -&gt; Router</code>），<code>main</code> 和测试都调用它；</li><li>在测试里用 <code>tower::ServiceExt::oneshot</code> 直接发请求；</li><li>读取响应的状态码和响应体做断言。</li></ul>
+<p>这样测试跑得快、不占端口，也不会出现端口冲突。</p>
+<h2 id="sec-2"><span class="h-text">需要哪些开发依赖</span><a class="anchor" href="#sec-2" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dev-dependencies]
+tower = { version = &quot;0.5&quot;, features = [&quot;util&quot;] }  # 提供 `oneshot`、`ready`、`call`
+http-body-util = &quot;0.1&quot;                            # 用于读取响应体 `.collect()`
+tokio = { version = &quot;1&quot;, features = [&quot;full&quot;] }    # `#[tokio::test]`
+serde_json = &quot;1&quot;</code></pre></figure>
+<p>如果还要测试真实服务器，再加 <code>hyper-util</code>（见下文）。</p>
+<h2 id="sec-3"><span class="h-text">把应用抽成函数</span><a class="anchor" href="#sec-3" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">src/main.rs</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">use axum::{
+    extract::ConnectInfo,
+    routing::{get, post},
+    Json, Router,
+};
+use tower_http::trace::TraceLayer;
+
+/// 把构建应用的过程抽成函数，测试里可以直接调用，无需启动 HTTP 服务器
+pub fn app() -&gt; Router {
+    Router::new()
+        .route(&quot;/&quot;, get(|| async { &quot;Hello, World!&quot; }))
+        .route(
+            &quot;/json&quot;,
+            post(|payload: Json&lt;serde_json::Value&gt;| async move {
+                Json(serde_json::json!({ &quot;data&quot;: payload.0 }))
+            }),
+        )
+        .route(
+            &quot;/whoami&quot;,
+            get(|ConnectInfo(addr): ConnectInfo&lt;std::net::SocketAddr&gt;| async move {
+                format!(&quot;Hi {addr}&quot;)
+            }),
+        )
+        // 中间件也可以正常加
+        .layer(TraceLayer::new_for_http())
+}</code></pre></figure>
+<div class="callout callout-tip"><div class="callout-title">为什么不在测试里启动服务器</div><div class="callout-body"><p>对于绝大多数场景，直接调用 <code>Router</code> 已经覆盖了路由、提取器、处理器、中间件和错误处理逻辑。只有当你确实想验证 TCP/HTTP 层面的行为时，才需要“真实服务器”测试。</p></div></div>
+<h2 id="sec-4"><span class="h-text">用 <code>oneshot</code> 发请求</span><a class="anchor" href="#sec-4" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        body::Body,
+        http::{self, Request, StatusCode},
+    };
+    use http_body_util::BodyExt; // 用于 `.collect()`
+    use serde_json::{json, Value};
+    use tower::ServiceExt; // 提供 `oneshot`
+
+    #[tokio::test]
+    async fn hello_world() {
+        let app = app();
+
+        // `Router` 实现了 `tower::Service`，所以可以像普通服务一样调用，
+        // 不需要启动 HTTP 服务器
+        let response = app
+            .oneshot(Request::get(&quot;/&quot;).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(&amp;body[..], b&quot;Hello, World!&quot;);
+    }
+}</code></pre></figure>
+<p>测试 JSON 接口：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">    #[tokio::test]
+    async fn json() {
+        let app = app();
+
+        let response = app
+            .oneshot(
+                Request::post(&quot;/json&quot;)
+                    .header(http::header::CONTENT_TYPE, &quot;application/json&quot;)
+                    .body(Body::from(
+                        serde_json::to_vec(&amp;json!([1, 2, 3, 4])).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&amp;body).unwrap();
+        assert_eq!(body, json!({ &quot;data&quot;: [1, 2, 3, 4] }));
+    }</code></pre></figure>
+<p>测试 404：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">    #[tokio::test]
+    async fn not_found() {
+        let app = app();
+
+        let response = app
+            .oneshot(
+                Request::get(&quot;/does-not-exist&quot;)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert!(body.is_empty());
+    }</code></pre></figure>
+<div class="callout callout-note"><div class="callout-title"><code>oneshot</code> 会消耗掉服务</div><div class="callout-body"><p><code>oneshot(self, req)</code> 按值接收服务，所以一次测试里想发多个请求时，要么每次重新调用 <code>app()</code>，要么使用下面的 <code>ready</code> + <code>call</code>。</p></div></div>
+<h2 id="sec-5"><span class="h-text">连续发多个请求：<code>ready</code> + <code>call</code></span><a class="anchor" href="#sec-5" aria-label="本节链接">#</a></h2>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">    #[tokio::test]
+    async fn multiple_requests() {
+        // `into_service` 把 `Router` 变成可复用的 Service
+        let mut app = app().into_service();
+
+        let request = Request::get(&quot;/&quot;).body(Body::empty()).unwrap();
+        let response = tower::ServiceExt::&lt;Request&lt;Body&gt;&gt;::ready(&amp;mut app)
+            .await
+            .unwrap()
+            .call(request)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+
+        // 同一个服务实例可以继续使用，不必 clone
+        let request = Request::get(&quot;/&quot;).body(Body::empty()).unwrap();
+        let response = tower::ServiceExt::&lt;Request&lt;Body&gt;&gt;::ready(&amp;mut app)
+            .await
+            .unwrap()
+            .call(request)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }</code></pre></figure>
+<h2 id="sec-6"><span class="h-text">测试依赖连接信息的处理器</span><a class="anchor" href="#sec-6" aria-label="本节链接">#</a></h2>
+<p>像 <code>/whoami</code> 这种使用 <code>ConnectInfo&lt;SocketAddr&gt;</code> 的处理器，正常情况下由 <code>into_make_service_with_connect_info</code> 注入连接信息。测试里不方便这么搞，可以用 <code>MockConnectInfo</code> 层模拟：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">    #[tokio::test]
+    async fn with_connect_info() {
+        use axum::extract::connect_info::MockConnectInfo;
+        use std::net::SocketAddr;
+
+        let app = app()
+            .layer(MockConnectInfo(SocketAddr::from(([0, 0, 0, 0], 3000))));
+
+        let response = app
+            .oneshot(Request::get(&quot;/whoami&quot;).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(&amp;body[..], b&quot;Hi 0.0.0.0:3000&quot;);
+    }</code></pre></figure>
+<h2 id="sec-7"><span class="h-text">启动真实服务器来测试（可选）</span><a class="anchor" href="#sec-7" aria-label="本节链接">#</a></h2>
+<p>如果确实想走完整的 TCP + HTTP 流程，可以在测试里 <code>tokio::spawn</code> 一个 <code>axum::serve</code>，再用 HTTP 客户端去请求：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Rust</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-rust">    #[tokio::test]
+    async fn the_real_deal() {
+        use tokio::net::TcpListener;
+
+        // 绑定端口 0，让系统分配一个空闲端口
+        let listener = TcpListener::bind(&quot;0.0.0.0:0&quot;).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        tokio::spawn(async move {
+            axum::serve(listener, app()).await.unwrap();
+        });
+
+        let client = hyper_util::client::legacy::Client::builder(
+            hyper_util::rt::TokioExecutor::new(),
+        )
+        .build_http();
+
+        let response = client
+            .request(
+                Request::get(format!(&quot;http://{addr}&quot;))
+                    .header(&quot;Host&quot;, &quot;localhost&quot;)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(&amp;body[..], b&quot;Hello, World!&quot;);
+    }</code></pre></figure>
+<p>对应的依赖：</p>
+<figure class="code"><figcaption class="code-head"><span class="code-lang">Cargo.toml</span><button class="copy-btn" type="button">复制</button></figcaption><pre><code class="language-toml">[dev-dependencies]
+hyper-util = { version = &quot;0.1&quot;, features = [&quot;client-legacy&quot;, &quot;tokio&quot;] }</code></pre></figure>
+<h2 id="sec-8"><span class="h-text">容易混淆的两个 <code>ServiceExt</code></span><a class="anchor" href="#sec-8" aria-label="本节链接">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Trait</th><th>来源</th><th>常用方法</th></tr></thead><tbody><tr><td><code>tower::ServiceExt</code></td><td>tower</td><td><code>oneshot</code>、<code>ready</code>、<code>call</code>（用于测试、调用服务）</td></tr><tr><td><code>axum::ServiceExt</code></td><td>axum</td><td><code>into_make_service</code>、<code>into_make_service_with_connect_info</code>（用于启动服务）</td></tr></tbody></table></div>
+<p>测试里用的是 <strong>tower 的</strong> <code>ServiceExt</code>。如果两个都 <code>use</code> 进来出现方法冲突，就写全路径，例如 <code>tower::ServiceExt::&lt;Request&lt;Body&gt;&gt;::ready(&amp;mut app)</code>。</p>
+      </article>
+      <nav class="pager" aria-label="章节导航"><a class="pager-card prev" href="serve.html"><span class="pager-dir">← 上一章</span><span class="pager-title">09 · 启动服务</span></a><a class="pager-card next" href="websocket.html"><span class="pager-dir">下一章 →</span><span class="pager-title">11 · WebSocket</span></a></nav>
+      <footer class="site-foot">
+        <p><strong>非官方中文翻译</strong> · 原文版权归 axum 作者所有，采用 MIT 许可。本译本仅用于学习交流，内容基于 axum 0.8.9 官方文档（快照日期 2026-12-17）。</p>
+        <p>若英文原文与译文有出入，请以 <a href="https://docs.rs/axum/latest/axum/index.html" target="_blank" rel="noopener">docs.rs 官方文档</a> 为准。</p>
+      </footer>
+    </main>
+    <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <nav id="toc"></nav>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>
