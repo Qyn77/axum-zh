@@ -2,7 +2,7 @@
 
 [axum](https://github.com/tokio-rs/axum) 官方文档（0.8.9）的非官方简体中文翻译与整理，共 15 章，纯静态页面，可离线阅读。
 
-> 在线阅读：<https://qyn77.github.io/axun-zh/>
+> 在线阅读：<https://qyn77.github.io/axum-zh/>
 >
 > 本译本仅供学习交流使用。axum 与 axum-extra 采用 MIT 许可，原文版权归 axum 作者所有；若译文与英文原文有出入，请以 [docs.rs 官方文档](https://docs.rs/axum/latest/axum/) 为准。
 
